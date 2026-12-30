@@ -5,7 +5,7 @@ import {loadMod} from '../tools/plugin-harness.mjs';
 import {Popover} from './support/choice-menu.mjs';
 import {element, svg, t, nodes, words} from './support/git-row.mjs';
 const state = {spaces: [], machines: [{name: null, layout: 'ready'}]};
-const drag = {view: null, active: false, control: e => e, item: e => e, sourceLayer: e => e, surface: e => e, guard: fn => fn};
+const drag = {view: null, active: false, control: e => e, item: e => e, sourceLayer: e => e, surface: e => e, guard: fn => fn, click: fn => fn};
 const fail = () => { throw Error('No host actions'); };
 const {Main} = await loadMod({mod: 'custom-spaces', host: {spaces: () => state.spaces, panes: () => [], machines: () => state.machines, theme: () => t,
   props: () => null, layout: () => ({id: 'sidebar', size: {px: 300}}), shared: () => undefined, run: fail, setShared: fail, openOverlay: fail, watchFolder: fail, settings: () => ({zoom: 1})},

@@ -706,13 +706,17 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
     assert.ok(g.style.cursor_pointer,'Windows: the pointing hand on the grip');assert.equal(g.style.cursor_grab,undefined);
     assert.equal(g.style.size[0],28,'The hover target stays the 28px box around the 14px dots');
     assert.equal(byId(w,'usage-scroll-frame').style.cursor_pointer,undefined,'No hand on the frame at rest');
-    viewInstance.drag.begin('codex',{position:{x:0,y:0}},cx);viewInstance.drag.over({position:{x:0,y:40}},'copilot',cx);w=viewInstance.render();
+    viewInstance.drag.begin('codex',{position:{x:0,y:0}},cx);viewInstance.drag.over({pressed_button:'left',position:{x:0,y:40}},'copilot',cx);w=viewInstance.render();
     assert.ok(byId(w,'usage-scroll-frame').style.cursor_pointer,'The hand stays while dragging, off the grip too');assert.ok(byId(w,'usage-grip-codex-one').style.cursor_pointer);
     assert.equal(byId(w,'usage-drag-surface').style.cursor_pointer,undefined,'The hover-tracking surface is never restyled');
     viewInstance.drag.reset();appPlatform=undefined;delete viewInstance.reorderDrag;
   }assert.ok(nodes(grip).some(n=>n.style.asset?.[0]?.endsWith('/grip.svg')));
   assert.equal(grip.style.text_color[0],'#888');assert.equal(byId(view,'usage-report-header-codex-one').kids.at(-1),grip,'The grip ends the header, in the pin column');
-  assert.equal(grip.style.size[0],28,'Same box as a pin');assert.ok(nodes(card).includes(grip));assert.ok(card.events.on_mouse_down,'The card stays the drag source, so a press on the grip drags it');
+  assert.equal(grip.style.size[0],28,'Same box as a pin');assert.ok(nodes(card).includes(grip));
+  const [shownGrip,shownCard]=(w=>[byId(w,'usage-grip-codex-one'),byId(w,'usage-report-codex-one')])(viewInstance.render());
+  shownCard.events.on_mouse_down({position:{x:0,y:0}},cx);assert.equal(viewInstance.drag.current,null,'The card body is not a drag source');
+  shownGrip.events.on_mouse_down({position:{x:0,y:0}},cx);shownCard.events.on_mouse_down({position:{x:0,y:0}},cx);
+  assert.ok(viewInstance.drag.current,'A press on the grip drags the card');viewInstance.drag.reset();
   card.events.on_hover(true,cx);view=viewInstance.render();assert.equal(byId(view,'usage-grip-codex-one').style.text_color[0],'#aaa','Card hover strengthens the grip');
   assert.equal(byId(view,'usage-grip-copilot-one').style.text_color[0],'#888','Only the hovered card');
   // Choosing a tab shows that account only; nothing is collected or switched.
@@ -753,7 +757,7 @@ for(const host of [null,'pc2'])for(const sourceLabel of ['Claude','Codex'])for(c
   context.ScrollHandle={new:()=>{throw Error('ScrollHandle.new() cannot run during render');}};
   const widget=()=>{summaryMode=true;const v=viewInstance.render();summaryMode=false;return byId(v,'usage-summary-open').style.accessibility_label[0].split('\n');};
   const dialog=()=>{summaryMode=false;viewInstance.machine=null;return viewInstance.render();};
-  const at=x=>({position:{x,y:10},local_position:{x:x%100,y:10},bounds:{x:0,y:0,width:100,height:32}});
+  const at=x=>({pressed_button:'left',position:{x,y:10},local_position:{x:x%100,y:10},bounds:{x:0,y:0,width:100,height:32}});
   const dragTab=(provider,from,over,x=20)=>{
     let v=dialog();byId(v,`usage-accounts-${provider}-${from}`).events.on_mouse_down(at(250),cx);
     v=dialog();byId(v,`usage-accounts-${provider}-${over}`).events.on_mouse_move(at(x),cx);

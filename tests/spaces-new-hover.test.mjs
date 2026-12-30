@@ -97,7 +97,7 @@ function check(compact, main = source) {
   // Real shared reorder controls continue suppressing New space hover/actions.
   retainDragSource();
   view.drag.begin('ordinary', { position: { x: 0, y: 0 } });
-  view.drag.activate({ position: { x: 10, y: 10 } });
+  view.drag.activate({ pressed_button:'left', position: { x: 10, y: 10 } });
   const dragging = render(compact), count = calls.length;
   for (const id of ids) {
     const row = find(dragging, id);

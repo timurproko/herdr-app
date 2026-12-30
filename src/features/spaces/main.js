@@ -355,7 +355,7 @@ export default class Spaces extends View {
   parentDisclosure(row,t) {
     const key=this.parentKey(row),open=!this.connectedFolds().has(key);
     return this.drag.control(sidebarDisclosure(t,{id:`space-fold-${row.w.id}`,open,label:`${open?'Collapse':'Expand'} ${row.w.name}`,enabled:!this.drag.active,
-      onClick:this.drag.guard((_e,cx)=>this.toggleConnected(row,cx))}))
+      onClick:this.drag.click((_e,cx)=>this.toggleConnected(row,cx))}))
       .on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   }
   toggleConnected(row,cx) {
@@ -438,24 +438,24 @@ export default class Spaces extends View {
           .child(div().max_w(140).truncate().child(repair?.error || "rebuilt ·"))
           .child(this.drag.control(div().id(`machine-connect-${m}`).text_color(repair?.error ? t.blocked : t.muted),
             {hover: s => s.text_color(t.foreground), tooltip: repair?.error || 'This machine was rebuilt or replaced. Click to connect to the new one.'})
-            .on_click(this.drag.guard((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); }))
+            .on_click(this.drag.click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); }))
             .child(repair?.busy ? "Connecting…" : "Connect"))] : []),
         // Status precedes the shared count/plus/approve and chevron/cancel axes.
         h_flex().id(`machine-actions-${m ?? "local"}`).flex_none().gap(3).items_center()
           .when(shows("spaces.show.machineStatus"), el => el.child(status()))
           .when(connected, el => el.child(iconButton(t, { id: `machine-add-${m ?? "local"}`, icon: "mods/custom-workspace-chrome/plus.svg", label: "New space", color: t.muted,
-            enabled: !this.drag.active, onClick: this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })) })
+            enabled: !this.drag.active, onClick: this.drag.click(() => requestSpaceStart({ machine: m ?? "" })) })
             .on_hover(this.drag.guard((hovered, cx) => { this.addHovered = hovered ? (m ?? "local") : null; cx.notify(); })))),
       ];
       const head = this.drag.control(sidebarSectionHeader(t, {id:`machine-${m ?? "local"}`, label:m ?? 'This computer', open:!folded, compact:collapsed, children,
         trailingSize:U.insetControl, gap:INLINE_RENAME.actionGap,
         disclosure:sidebarDisclosure(t,{id:`machine-fold-${m ?? 'local'}`,open:!folded,label:`${folded?'Expand':'Collapse'} ${m ?? 'This computer'}`,enabled:!this.drag.active,
-          onClick:this.drag.guard((_e,cx)=>{folded?this.folded.delete(m):this.folded.add(m);localStorage.setItem('machines.folded',JSON.stringify([...this.folded]));cx.notify();})})}),
+          onClick:this.drag.click((_e,cx)=>{folded?this.folded.delete(m):this.folded.add(m);localStorage.setItem('machines.folded',JSON.stringify([...this.folded]));cx.notify();})})}),
         {hover: s => s.bg(t.selected), cursor: true, tooltip: collapsed ? m ?? 'This computer' : null})
         // Compact machines have no separate chevron; the icon is the disclosure.
         .when(collapsed && !this.drag.active, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t))))
         .when(!this.drag.active && this.addHovered === (m ?? "local"), el => el.bg(t.selected))
-        .on_click(this.drag.guard((_e, cx) => {
+        .on_click(this.drag.click((_e, cx) => {
           folded ? this.folded.delete(m) : this.folded.add(m);
           localStorage.setItem("machines.folded", JSON.stringify([...this.folded]));
           cx.notify();
@@ -464,7 +464,7 @@ export default class Spaces extends View {
         .when(collapsed, el => railCentre(el).justify_center())
         .text_size(12).text_color(t.dim), {hover: s => s.bg(t.hover), tooltip: collapsed ? `New space on ${m ?? 'this computer'}` : null})
         .role('button').accessibility_label(`New space on ${m ?? 'this computer'}`)
-        .on_click(this.drag.guard(() => requestSpaceStart({ machine: m ?? "" })))
+        .on_click(this.drag.click(() => requestSpaceStart({ machine: m ?? "" })))
         .child(svg("mods/custom-workspace-chrome/plus.svg").size(12)).when(!collapsed, el => el.child("New space"));
       if (collapsed) return [head, ...(folded ? [] : [...(connected ? [empty] : []), ...(mine.length ? mine.map(draw) : loading(m) ? [loadingRow(m)] : [])])];
       if (rebuilt) return [head];
@@ -625,7 +625,7 @@ export default class Spaces extends View {
     return this.drag.control(sidebarCompactItem(h_flex().relative())
       .id(`space-${w.id}`)
       .when(w.active, (el) => el.bg(t.selected)), {hover: s => s.bg(itemHover(t, w.active)), tooltip: w.directory || w.name})
-      .on_click(this.drag.guard(() => run("space.select", { id: w.id })))
+      .on_click(this.drag.click(() => run("space.select", { id: w.id })))
       .on_mouse_down("right", this.drag.guard((_e, cx) => { cx.stop_propagation(); this.menu(w); }))
       .child(this.spaceBadge({ w, i, linked, block }, t).id(`space-badge-${w.id}`)
         .when(this.tabArrival?.spaceId === w.id, el => tabArrivalMotion(this, el)));

@@ -3,7 +3,7 @@ import {loadMod} from '../tools/plugin-harness.mjs';
 import {spacesGeometryHarness} from './support/spaces-geometry.mjs';
 import {element,svg,find,nodes,rowGeometry,t} from './support/git-row.mjs';
 const noop=()=>{},space={id:'s',active:true,tabs:[{id:'tab-with-dashes',name:'A longer named tab',named:true,active:true}]};
-const drag={active:false,current:null,view:null,guard:fn=>fn,control:e=>e,item:e=>e,surface:e=>e,preview:()=>null};
+const drag={active:false,current:null,view:null,guard:fn=>fn,click:fn=>fn,control:e=>e,item:e=>e,surface:e=>e,preview:()=>null};
 const {Tabs,R}=await loadMod({mod:'custom-tabs',host:{spaces:()=>[space],panes:()=>[],run:noop,openOverlay:noop,theme:()=>t,settings:()=>({zoom:1}),window:()=>({platform:'windows'}),layout:()=>({id:'root',children:[]})},modules:{
  'main.js':'src/features/tabs/main.js','ui.js':'src/ui/ui.js','gpui-kit':{View:class{},div:element,svg,image:element},'gpui-base':{h_flex:()=>element().flex(),Popover:{},Input:{new:()=>element()},Toggle:{new:()=>element()}},
  'new-tab-menu.js':{default:class{}},'file-icons.js':{fileIconAsset:()=>''},'program-icon.js':{programIcon:()=>element().size(16)},'directory.js':{tabDirectory:()=>null},

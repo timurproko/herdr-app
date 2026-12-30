@@ -85,20 +85,24 @@ export class ReorderDrag {
       scale: Number.isFinite(scale) && scale > 0 ? scale : 1, scrollOffset, active: false};
     cx?.notify();
   }
-  activate(event) {
+  // A gesture lives only while its button is held. A control's click can take the release
+  // (it stops propagation), so a move without the button drops the press or cancels the
+  // drag instead of starting or continuing one.
+  activate(event, cx) {
     const d = this.current;
     if (!d || !event?.position) return false;
+    if (event.pressed_button !== 'left') { this.cancel(cx); return false; }
     if (!d.active && d.start && Math.hypot(event.position.x - d.start.x, event.position.y - d.start.y) < this.options.threshold) return false;
     d.active = true;
     return true;
   }
   over(event, target, cx) {
-    if (!this.activate(event)) return;
+    if (!this.activate(event, cx)) return;
     this.current.target = target;
     cx.notify();
   }
   track(event, cx, {scrollOffset = 0, target} = {}) {
-    if (!this.activate(event)) return;
+    if (!this.activate(event, cx)) return;
     const d = this.current;
     if (target !== undefined) d.target = target;
     if (event.local_position) {
@@ -145,6 +149,11 @@ export class ReorderDrag {
   guard(action) {
     return (...args) => { if (!this.active && !(Date.now() < this.suppressClickUntil)) return action(...args); };
   }
+  // `guard` for a click action: the click may have taken its press's release, so drop it.
+  // Never for hover or scroll callbacks, which also run between a press and its drag.
+  click(action) {
+    return this.guard((...args) => { this.current = null; return action(...args); });
+  }
   control(element, {hover, tooltip, cursor = false} = {}) {
     return element.when(!this.active, el => el
       .when(Boolean(hover), el => el.hover(hover))
@@ -159,7 +168,9 @@ export class ReorderDrag {
   cardGrip(t, id, label, icon, hovered, enabled = true) {
     return div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius)
       .accessibility_label(`Drag to reorder ${label}`)
-      .when(enabled, el => this.cursor(el).tooltip('Drag to reorder'))
+      .when(enabled, el => this.cursor(el).tooltip('Drag to reorder')
+        // Runs before the card's handler, which begins only for a press marked here.
+        .on_mouse_down('left', () => { this.gripped = true; }))
       .when(!enabled, el => el.disabled(true))
       .text_color(enabled && hovered ? t.muted : t.dim).opacity(!enabled ? 0.2 : hovered ? 1 : 0.5).child(icon.size(U.smallIcon));
   }
@@ -194,14 +205,18 @@ export class ReorderDrag {
       .when(edge === 'after', el => el.right(offset ?? 0));
     return el.transition('opacity', ease(FADE)).opacity(this.view?.phase ? 0 : 1);
   }
-  // A card in a vertical list of cards (Usage's providers, Settings' plugins), one interaction
-  // for all of them: press anywhere on the card and drag; a line in the gap shows where it
-  // lands. `keys` are the cards' keys in shown order; `id` prefixes the line's element ids.
-  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12, canStart = () => true, canDrop} = {}) {
+  // A card in a vertical list of cards (Usage's providers, Intelligence's levels, Settings'
+  // plugins), one interaction for all of them: drag its `cardGrip`; a line in the gap shows
+  // where it lands. A list whose cards have no grip passes `anywhere` to drag by the card. `keys` are the cards' keys in shown order; `id` prefixes the line's element ids.
+  card(element, key, keys, t, {id, scale = 1, offset = -8, inset = 12, canStart = () => true, canDrop, anywhere = false} = {}) {
     const d = this.view, from = d ? keys.indexOf(d.id) : -1, at = keys.indexOf(key);
     return this.item(element.relative(), key)
       .when(Boolean(d) && d.target === key && d.id !== key, el => el.child(this.marker(`${id}-drop-line-${key}`, t.accent, {edge: from < at ? 'after' : 'before', offset, inset})))
-      .on_mouse_down('left', (e, cx) => { if (canStart()) this.begin(key, e, cx, {scale, scrollOffset:this.scrollOffset?.() ?? 0}); })
+      .on_mouse_down('left', (e, cx) => {
+        const pressed = anywhere || this.gripped;
+        this.gripped = false;
+        if (pressed && canStart()) this.begin(key, e, cx, {scale, scrollOffset:this.scrollOffset?.() ?? 0});
+      })
       .on_mouse_move((e, cx) => {
         if (!this.current) return;
         // Clear any previous valid target on entering a forbidden slot.

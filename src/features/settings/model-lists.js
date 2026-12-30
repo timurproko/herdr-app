@@ -109,11 +109,11 @@ function worker(t,p,g,gi,i) {
   const [,login,effort,floor]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
   const {caption:model,provider}=s.modelLabel(profile);
   const account=profile.harness===p.def.accountAgent?login:p.accountLabels?.get(provider)??login;
-  const replace=drag.guard((_e,cx)=>{
+  const replace=drag.click((_e,cx)=>{
     if(!p.dialog&&s.content.groups[gi]===g)open(p,cx,'add',{gi,i,replace:profile});
   });
-  const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
-  const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
+  const edit=drag.click((_e,cx)=>editRow(p,cx,gi,i,profile));
+  const move=drag.click((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:g.moveTarget}));
   const grip=icon(t,id+'-move','grip','Move or copy',move,!p.busy).tab_index(p.busy?-1:0)
     .when(!p.busy,e=>drag.cursor(e))
     .when(p.moved===id,e=>e.track_focus(p.gripFocus))
@@ -128,8 +128,7 @@ function worker(t,p,g,gi,i) {
       cx.stop_propagation();cx.notify();
     });
   const chip=control(t,h_flex()).flex_1().min_w(0).overflow_hidden().h(KIT.actionHeight).items_center()
-    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`)
-      .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
+    .child(keyboardAction(quiet(t,id+'-model',text(t,model).flex_1(),replace,!p.busy),t,replace).min_w(0).justify_start().flex_1().tooltip(model).accessibility_label(`Replace ${model}`))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy&&p.current()&&s.content.groups[gi]===g){s.edit(gi,i,null);cx.notify();}},!p.busy));
   const tools=[accountColumn(textCell(t,id+'-login',account).tooltip(account),p.narrow),
     effortColumn(div()).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort})),
@@ -139,7 +138,7 @@ function worker(t,p,g,gi,i) {
   if(!p.narrow)row.children(tools);
   row.child(grip);
   const block=p.narrow?v_flex().w_full().py(4).gap(columnGap).child(row).child(columns().pr(actionInset).children(tools)):row;
-  // Row controls own a press, but plain column headings still drag the card.
+  // A press in a row stays in the row.
   block.on_mouse_down('left',(_e,cx)=>cx.stop_propagation());
   return destination(drag.item(block.id(id),id),p,gi,i,t);
 }
@@ -201,7 +200,7 @@ function unused(t,p,d){
   const s=p.session, start=(p.pool??0)<d.unused.length?p.pool??0:0;
   const chip=(m,i)=>{
     const id=`unused-${i}`, {brand,short,caption}=s.modelLabel(m);
-    const add=p.drag.guard((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true));
+    const add=p.drag.click((_e,cx)=>editRow(p,cx,d.normal,-1,s.workerModel(m),null,true));
     const content=h_flex().min_w(0).items_center().gap(U.descriptionGap)
       .when(!!brand,e=>e.child(text(t,brand).text_color(t.muted)))
       .child(text(t,short));

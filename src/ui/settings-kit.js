@@ -203,7 +203,7 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
         .when(live, e => held?.active ? drag.cursor(e, true) : e.cursor_pointer())
         .when(live && !drag, e => e.hover(e => e.text_color(t.foreground)))
         .when(!enabled && !lone, e => e.opacity(0.4))
-        .when(live, e => e.on_click(drag ? drag.guard(pick) : pick))
+        .when(live, e => e.on_click(drag ? drag.click(pick) : pick))
         .child(div().id(`${id}-${v}-label`).min_w(0).truncate().whitespace_nowrap().child(label)
           // At the tab's cap (less the note's dot) the label is cut off.
           .when(Boolean(drag), e => e.on_size_change((size, cx) => {

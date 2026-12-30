@@ -5,7 +5,7 @@ import {Popover} from './support/choice-menu.mjs';
 import {element,svg,find,nodes,t,rowGeometry} from './support/git-row.mjs';
 const store=new Map(),storage=new Map(),overlays=[];let all=[],panes=[],terminals=[],links=[];
 const fail=()=>assert.fail('Label visibility must not start IO, navigation or Crew work');
-const drag={view:null,active:false,control:e=>e,item:e=>e,sourceLayer:e=>e,guard:f=>f};
+const drag={view:null,active:false,control:e=>e,item:e=>e,sourceLayer:e=>e,guard:f=>f,click:f=>f};
 const host={shared:k=>store.get(k),setShared:(k,v)=>store.set(k,v),notify(){},spaces:()=>all,panes:()=>panes,terminals:()=>terminals,
   machines:()=>[],settings:()=>({zoom:1}),theme:()=>t,props:()=>null,window:()=>({active:false}),layout:()=>({id:'sidebar',size:{px:268}}),
   exec:fail,hc:fail,run:fail,watchFolder:fail,openOverlay:p=>overlays.push(p),closeOverlay:fail};

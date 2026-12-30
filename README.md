@@ -186,11 +186,11 @@ With one fresh Usage account on that machine, Account shows the Codex email
 prefix or Copilot GitHub login. Otherwise it keeps **Provider login**. This
 doesn't change the login or fetch usage. Claude Auto stays Auto.
 The pencil beside Model edits row settings. The × removes the row.
-Drag the top-right grip to arrange the cards. This saves the
+Drag a card by its top-right grip to arrange the cards. This saves the
 view per machine, not model order or routing. Each numbered rule, including
 Creative work, has its own grip. Move it among the tiers independently of Normal;
 rules cannot cross one another because their numbers determine priority.
-To move a model, drag between lists, Alt-drop to copy, or use the row grip
+To move a model, drag its row grip between lists, Alt-drop to copy, or use the grip’s
 menu and Alt + Up/Down. Under **Not in use**, select a pill to choose a list or
 drag it to a row or empty tier. Removing the last use returns the pill to the pool.
 Default effort belongs to a list. A row’s Auto inherits
@@ -372,7 +372,7 @@ A pinned period shows the Copilot icon and the same compact value (`6.1M`) in th
 under every machine, and the same state as the card: `---` while the card says Unknown;
 its hover row gives the period and the exact number.
 
-Drag a Usage card to change the provider order, and drag an account tab sideways to
+Drag a Usage card by its grip to change the provider order, and drag an account tab sideways to
 change the order of that provider's accounts. Both orders are saved per machine, and the
 sidebar summary follows them: providers in card order, then accounts in tab order, then
 each card's own rows (Session before Weekly, Copilot token periods last). Reordering never
@@ -1772,7 +1772,7 @@ remembered per machine. Pins of every account keep showing in the sidebar.
 
 With two or more cards, a quiet six-dot grip in each card's top-right corner (over
 the pins) shows that cards can be dragged to reorder; it brightens on card hover and
-dragging works from the grip or anywhere on the card. Over the grip, and while dragging, the
+only the grip drags the card. Over the grip, and while dragging, the
 pointer is a hand (the pointing hand on Windows); the grips in Settings › Profiles and
 Terminals do the same. The Codex card shows no Credits
 balance; Copilot keeps its AI credits.

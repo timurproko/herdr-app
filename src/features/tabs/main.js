@@ -81,10 +81,10 @@ export default class Tabs extends View {
     if (drag.current && (drag.current.meta?.space !== space?.id || !shown.some(t => t.id === drag.current.id))) drag.reset();
     const button = (id, label, action) => drag.control(div().id(id).size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.dim),
       {hover: s => s.bg(t.hover).text_color(t.foreground)})
-      .on_mouse_down("left", stop).on_click(drag.guard(action)).child(label);
+      .on_mouse_down("left", stop).on_click(drag.click(action)).child(label);
     // The shared icon button (ui.js): inset inside a tab, large for the bar's own +.
     const tabAction = (id, icon, action, inset = false, tooltip) => iconButton(t, { id, icon, large: !inset, tooltip: drag.active ? null : tooltip, color: t.muted, enabled: !drag.active,
-      label: tooltip ?? (id === 'tab-new' ? 'New tab' : id.startsWith('close-') ? 'Close tab' : id), onClick: drag.guard(action) })
+      label: tooltip ?? (id === 'tab-new' ? 'New tab' : id.startsWith('close-') ? 'Close tab' : id), onClick: drag.click(action) })
       .on_hover(drag.guard((hovered, cx) => { this.actionHovered = hovered ? id : null; cx.notify(); }));
     const item = (c, i) => {
       const program = allPanes.find(p => p.tab === c.id && p.program?.agent)?.program ?? allPanes.find(p => p.tab === c.id)?.program;
@@ -119,8 +119,8 @@ export default class Tabs extends View {
           .transition('width',{duration:edit ? 180 : 0,easing:'ease-out'})
           .child(edit ? inlineRename(t,{id:'tab-rename',target:c.id,input:edit.input,inputLabel:`Rename tab ${i+1}`,
             applyId:`rename-apply-${c.id}`,cancelId:`rename-cancel-${c.id}`,enabled:!drag.active,
-            onApply:drag.guard((_e,cx)=>{cx.stop_propagation();saveTabRename(this,cx,edit);}),
-            onCancel:drag.guard((_e,cx)=>{cx.stop_propagation();cancelTabRename(this,cx,edit,true);})}).w(renameWidth).flex_none()
+            onApply:drag.click((_e,cx)=>{cx.stop_propagation();saveTabRename(this,cx,edit);}),
+            onCancel:drag.click((_e,cx)=>{cx.stop_propagation();cancelTabRename(this,cx,edit,true);})}).w(renameWidth).flex_none()
             .track_focus(edit.handle).key_context('CustomTabRename')
             .on_action('custom-tab-rename.ignore',(_e,cx)=>cx.stop_propagation())
             .on_mouse_down('left',stop).on_mouse_down('right',stop).on_mouse_up('left',stop)
