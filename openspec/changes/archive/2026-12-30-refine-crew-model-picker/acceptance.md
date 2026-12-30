@@ -4,7 +4,7 @@ Verdict: accepted only when an authorized human directly merges the containing e
 
 The maintainer integration decision accepts these scenarios:
 - Saved Coordinator modes retain their captions and behavior but are not selectable results. The card sits below the plain heading.
-- Plain searches with results omit the custom row. Unmatched text and unlisted qualified IDs remain usable without bypassing eligibility.
+- Plain and qualified searches filter catalog choices only. No matching models appears for zero results. Previously saved unlisted models remain editable.
 - A worker replacement changes only the chosen row. Unchanged choices cannot be accepted and unsupported effort falls back to Auto.
 - Worker adds show visible checkboxes and a count, preserve checks across searches and append only new models in check order. Space toggles once and Enter accepts.
 - Tier and rule rows keep the shared gap and one trailing pencil at both widths. Fresh provider labels reveal no full email addresses.
@@ -24,7 +24,7 @@ The maintainer integration decision accepts these scenarios:
   "specBaseSha": "26d14d2143bf8787267ee08bc11523263c6fd73b",
   "acceptanceScenarios": [
     "Saved Coordinator modes retain their captions and behavior but are not selectable results. The card sits below the plain heading.",
-    "Plain searches with results omit the custom row. Unmatched text and unlisted qualified IDs remain usable without bypassing eligibility.",
+    "Plain and qualified searches filter catalog choices only. No matching models appears for zero results. Previously saved unlisted models remain editable.",
     "A worker replacement changes only the chosen row. Unchanged choices cannot be accepted and unsupported effort falls back to Auto.",
     "Worker adds show visible checkboxes and a count, preserve checks across searches and append only new models in check order. Space toggles once and Enter accepts.",
     "Tier and rule rows keep the shared gap and one trailing pencil at both widths. Fresh provider labels reveal no full email addresses.",
@@ -32,9 +32,9 @@ The maintainer integration decision accepts these scenarios:
     "Successful writes and no-op saves reread the home and clear the footer silently. Stale and uncertain outcomes keep recovery feedback.",
     "Pending cards show placeholders or the machine's last confirmed choices without allowing edits. Parallel passive reads reuse the first inspection and require matching revisions."
   ],
-  "archiveDigest": "f391a5f4c6b31da20a36d38266cae81b553c5ac7a96e6c4ac58528b86ba5d4a6",
-  "specDigest": "1a4ee59e1d96b9045ab792676421756f3f5ea8dce00747ed6fb71fa893a5e75a",
-  "tasksDigest": "ec00175b43978abc73d29c34366053b67e0f6c9a1b77b2635f2583b96fa7f3d6",
+  "archiveDigest": "fb5a9d920feb0ba75a1d92c7ed652e2de0decbadf8595f8abb766b470f37fde1",
+  "specDigest": "4c12bdcd36e077b51192a313d0323699df502e1f8e74684c6753633db3d45957",
+  "tasksDigest": "1bfda4543ac28cca353cfa6afef58b5fe2b9c00c873a2edd505d56a84e07651e",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
 }

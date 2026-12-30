@@ -162,7 +162,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 - **AND** Claude workers retain Auto or a specific account, row Auto inherits list effort and no floor is distinct from a numeric floor
 
 #### Scenario: Find choices
-- **WHEN** the person uses search, custom worker ID entry or Not in use
+- **WHEN** the person uses search or Not in use
 - **THEN** results and navigation use the selected scope and local catalog without per-keystroke calls, and saved unlisted rows remain editable without claiming availability
 - **AND** the heading reads Workers visually and accessibly and leads directly into the lists without Accounts, Overrides, Jump to, the drag hint row, How Crew picks link or a gap for them
 
@@ -227,7 +227,7 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **THEN** that check toggles once, the Accept count reflects all checks and clearing the last check disables Accept and Enter
 - **WHEN** two Astra models are checked and the person searches for Opus and checks another model
 - **THEN** Accept (3) includes the two still-checked Astra models pinned above the results, where they can be unchecked without clearing the search
-- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice, including checked custom IDs
+- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice
 
 #### Scenario: Add the checked models together
 - **WHEN** the person presses Enter or accepts one or more checked models
@@ -237,8 +237,8 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 
 #### Scenario: Start a replacement
 - **WHEN** the person activates a worker Model field without dragging
-- **THEN** the current provider and model are visibly preselected, even beyond the initial results or when no longer listed, without claiming availability
-- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model by search or custom ID disables acceptance again
+- **THEN** the current provider and model are visibly preselected if offered, even beyond the initial page; an unlisted model stays in its saved field but is not a picker result
+- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model disables acceptance again
 
 #### Scenario: Commit or abandon a selection
 - **WHEN** the person uses Accept or presses Enter with an enabled selection
@@ -248,15 +248,16 @@ The Coordinator Model field, each worker Add model action and each worker row's 
 - **THEN** the draft is unchanged and a stale selection cannot be applied later
 
 #### Scenario: Enter a custom ID in search
-- **WHEN** nonempty text is not an exact raw or qualified catalog ID and either matches no results or contains a slash
-- **THEN** a selectable “Use <text>” row follows any real matches, retaining the original ID and validation for all callers without a separate entry action or agent selector
-- **AND** an unmatched plain word offers that row, as does openai-codex/gpt-6.2 when only openai-codex/gpt-6.2-sol is listed
-- **WHEN** a plain search such as astra matches models, the search is empty or the text exactly matches a catalog ID
-- **THEN** no custom row appears, even for an exact ID excluded from Coordinator results, and custom input cannot bypass coordinator eligibility
+- **WHEN** any single- or multi-select picker opens or the person searches by word or qualified ID
+- **THEN** only eligible Crew catalog models are offered, grouped by provider; this reverses the earlier custom ID requirement: typed text never creates a choice, even beside a longer partial match
+- **WHEN** no eligible model matches
+- **THEN** a plain “No matching models” line follows any pinned checks, without a selectable Use or custom ID row
+- **AND** previously saved unlisted models retain readable provider and model names and can be replaced or removed without becoming choices
 
 #### Scenario: Read and search the catalog
 - **WHEN** the person browses results
 - **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
+- **AND** rows, chips, editors and fallback lists share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; identical names from different providers remain distinguishable
 - **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
 - **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
 
