@@ -76,6 +76,9 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
 - **AND** the Coordinator heading remains outside its card, which frames the fields and Fallback order with the same border, radius, background and padding as a worker tier at every width
 - **AND** Model, Account and Effort use the same compact select appearance as worker row Effort, with their labels above the controls and Fallback order below the fields
+- **AND** at wide widths each field starts at its worker column: Model and Effort match their worker widths, while Account spans Account and Floor up to the shared gap before Effort
+- **AND** at narrow widths Model fills the card content width from the left edge of Fallback order; Account and Effort evenly split the next line with the shared gap and no worker gutter
+- **AND** the Edit order pencil occupies the same trailing column as Edit model
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
@@ -142,6 +145,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
 - **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
+- **AND** the tier or rule header icon starts at the row grip at both widths; only the wrapped controls line starts at Model, leaving the grip and number in their own gutter
 - **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable
 
@@ -205,67 +209,6 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 - **THEN** Reset uses the opening snapshot and changes only the global worker draft without clearing overrides or launch policy
 - **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
 
-### Requirement: Shared Add model picker
-The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
-
-#### Scenario: Settings bounds and scrolling
-- **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
-- **THEN** the entire picker stays inside Settings with a margin on all sides and its title, search and Cancel and Accept footer remain visible
-- **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
-
-#### Scenario: Select before accepting
-- **WHEN** the Coordinator picker opens or a new search clears a single selection
-- **THEN** Accept is disabled and Enter cannot replace or set a model; Coordinator and replacement results have no checkboxes
-- **WHEN** the person clicks or keyboard-selects a single-choice result other than the unchanged model in a replacement
-- **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
-- **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
-
-#### Scenario: Check models across searches
-- **WHEN** a person opens + Add model for a tier or numbered rule
-- **THEN** each model result has the standard checkbox and Accept (0) is disabled; arrow keys move the highlight without checking and Show more is not a choice
-- **WHEN** the person clicks a row or checkbox or presses Space on a highlighted model
-- **THEN** that check toggles once, the Accept count reflects all checks and clearing the last check disables Accept and Enter
-- **WHEN** two Astra models are checked and the person searches for Opus and checks another model
-- **THEN** Accept (3) includes the two still-checked Astra models pinned above the results, where they can be unchecked without clearing the search
-- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice
-
-#### Scenario: Add the checked models together
-- **WHEN** the person presses Enter or accepts one or more checked models
-- **THEN** the target tier or rule gains all new models in check order as one draft edit with normal add defaults, inheriting list effort with no floor
-- **AND** provider/model pairs already present or repeated are skipped without changing existing rows, an all-duplicate selection creates no change and an invalid choice cannot partially add the others
-- **AND** there is no policy write until Apply; cancelling drops all checks
-
-#### Scenario: Start a replacement
-- **WHEN** the person activates a worker Model field without dragging
-- **THEN** the current provider and model are visibly preselected if offered, even beyond the initial page; an unlisted model stays in its saved field but is not a picker result
-- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model disables acceptance again
-
-#### Scenario: Commit or abandon a selection
-- **WHEN** the person uses Accept or presses Enter with an enabled selection
-- **THEN** a valid selection sets the coordinator choice, adds the checked worker models or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
-- **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
-- **WHEN** the person cancels, closes or presses Escape instead
-- **THEN** the draft is unchanged and a stale selection cannot be applied later
-
-#### Scenario: Enter a custom ID in search
-- **WHEN** any single- or multi-select picker opens or the person searches by word or qualified ID
-- **THEN** only eligible Crew catalog models are offered, grouped by provider; this reverses the earlier custom ID requirement: typed text never creates a choice, even beside a longer partial match
-- **WHEN** no eligible model matches
-- **THEN** a plain “No matching models” line follows any pinned checks, without a selectable Use or custom ID row
-- **AND** previously saved unlisted models retain readable provider and model names and can be replaced or removed without becoming choices
-
-#### Scenario: Read and search the catalog
-- **WHEN** the person browses results
-- **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
-- **AND** rows, chips, editors and fallback lists share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; identical names from different providers remain distinguishable
-- **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
-- **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
-
-#### Scenario: Duplicate catalog aliases
-- **WHEN** an eligible concrete equivalent exists for a bare Claude opus, sonnet or haiku alias
-- **THEN** model choices show the concrete entry rather than a duplicate alias, retaining different versions, providers and aliases without an eligible equivalent
-- **AND** filtering the display never changes saved identities or the agent used for dispatch
-
 ### Requirement: One choice per provider and model
 All model selection surfaces SHALL present a consistent provider and readable model name without a runner label or selector. Each eligible provider and model pair SHALL appear once in a choice list even when multiple agents can run it. The saved dispatch configuration SHALL retain the required agent information.
 
@@ -316,3 +259,65 @@ People SHALL be able to reorder On demand, Hard, Normal, Simple and Not in use w
 #### Scenario: Canceled or stale card drag
 - **WHEN** a drag is canceled, ends without a move, or becomes stale on refresh, navigation, machine change or plugin disablement
 - **THEN** no display order or Crew edit is written and no stale drop can affect another page
+
+### Requirement: Shared catalog-only Add model picker
+The Coordinator Model field, each worker Add model action and each worker row's Model field SHALL open the same bounded Add model picker offering only eligible Crew catalog models. Worker adds SHALL allow multiple checks; Coordinator and replacement SHALL remain single-choice. Selection alone SHALL NOT edit the draft. Only acceptance of valid choices SHALL update the calling draft and close the picker.
+
+#### Scenario: Settings bounds and scrolling
+- **WHEN** any caller opens a long list, including in short, narrow or zoomed Settings
+- **THEN** the entire picker stays inside Settings with a margin on all sides and its title, search and Cancel and Accept footer remain visible
+- **AND** only the results scroll, with a visible scrollbar, keyboard focus reveal and no background scrolling
+
+#### Scenario: Select before accepting
+- **WHEN** the Coordinator picker opens or a new search clears a single selection
+- **THEN** Accept is disabled and Enter cannot replace or set a model; Coordinator and replacement results have no checkboxes
+- **WHEN** the person clicks or keyboard-selects a single-choice result other than the unchanged model in a replacement
+- **THEN** one clearly highlighted, accessibly selected result enables Accept without closing the picker or editing the draft
+- **AND** Tab, arrow navigation and Space remain usable and Show more never selects a model
+
+#### Scenario: Check models across searches
+- **WHEN** a person opens + Add model for a tier or numbered rule
+- **THEN** each model result has the standard checkbox and Accept (0) is disabled; arrow keys move the highlight without checking and Show more is not a choice
+- **WHEN** the person clicks a row or checkbox or presses Space on a highlighted model
+- **THEN** that check toggles once, the Accept count reflects all checks and clearing the last check disables Accept and Enter
+- **WHEN** two Astra models are checked and the person searches for Opus and checks another model
+- **THEN** Accept (3) includes the two still-checked Astra models pinned above the results, where they can be unchecked without clearing the search
+- **AND** changing or clearing search and paging retain checks without duplicating a displayed choice
+
+#### Scenario: Add the checked models together
+- **WHEN** the person presses Enter or accepts one or more checked models
+- **THEN** the target tier or rule gains all new models in check order as one draft edit with normal add defaults, inheriting list effort with no floor
+- **AND** provider/model pairs already present or repeated are skipped without changing existing rows, an all-duplicate selection creates no change and an invalid choice cannot partially add the others
+- **AND** there is no policy write until Apply; cancelling drops all checks
+
+#### Scenario: Start a replacement
+- **WHEN** the person activates a worker Model field without dragging
+- **THEN** the current provider and model are visibly preselected if offered, even beyond the initial page; an unlisted model stays in its saved field but is not a picker result
+- **AND** Accept stays disabled and Enter makes no change until a different model is selected; returning to the same provider and model disables acceptance again
+
+#### Scenario: Commit or abandon a selection
+- **WHEN** the person uses Accept or presses Enter with an enabled selection
+- **THEN** a valid selection sets the coordinator choice, adds the checked worker models or replaces the targeted worker model exactly once and closes the picker without another dialog or a policy write
+- **AND** normal worker defaults and coordinator account requirements still apply, and a rejected choice explains the error without a partial edit
+- **WHEN** the person cancels, closes or presses Escape instead
+- **THEN** the draft is unchanged and a stale selection cannot be applied later
+
+#### Scenario: Filter catalog models without creating custom IDs
+- **WHEN** any single- or multi-select picker opens or the person searches by word or qualified ID
+- **THEN** only eligible Crew catalog models are offered, grouped by provider; this reverses the earlier custom ID requirement: typed text never creates a choice, even beside a longer partial match
+- **WHEN** no eligible model matches
+- **THEN** a plain “No matching models” line follows any pinned checks, without a selectable Use or custom ID row
+- **AND** previously saved unlisted models retain readable provider and model names and can be replaced or removed without becoming choices
+
+#### Scenario: Read and search the catalog
+- **WHEN** the person browses results
+- **THEN** each model shows a narrow muted provider column such as Claude, Codex or Copilot, a readable name such as Claude Opus 5.5 or GPT-6.2 Sol, and muted right-aligned current worker use
+- **AND** rows, chips, editors, fallback lists and launch confirmations share the provider and catalog display name or a humanized ID such as GPT-6 Astra Mini or Claude Fable 5.2; trailing date stamps are omitted unless needed to distinguish same-provider names, in which case a suffix such as (2025-05-14) identifies the dated choice
+- **AND** a provider-managed start uses matching known names or a readable fallback without depending on an extra catalog read; Claude still requires validated saved account data
+- **AND** use reflects the draft, including hard tasks, normal tasks, simple tasks, on demand or not in use, without hiding additional memberships or treating a rule model as unused
+- **AND** the agent is not printed as part of the row but search still matches provider, readable name, raw model, agent and qualified IDs such as anthropic/claude-opus-4-7
+
+#### Scenario: Duplicate catalog aliases
+- **WHEN** an eligible concrete equivalent exists for a bare Claude opus, sonnet or haiku alias
+- **THEN** model choices show the concrete entry rather than a duplicate alias, retaining different versions, providers and aliases without an eligible equivalent
+- **AND** filtering the display never changes saved identities or the agent used for dispatch

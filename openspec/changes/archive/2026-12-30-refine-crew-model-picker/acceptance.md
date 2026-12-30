@@ -32,8 +32,8 @@ The maintainer integration decision accepts these scenarios:
     "Successful writes and no-op saves reread the home and clear the footer silently. Stale and uncertain outcomes keep recovery feedback.",
     "Pending cards show placeholders or the machine's last confirmed choices without allowing edits. Parallel passive reads reuse the first inspection and require matching revisions."
   ],
-  "archiveDigest": "fb5a9d920feb0ba75a1d92c7ed652e2de0decbadf8595f8abb766b470f37fde1",
-  "specDigest": "4c12bdcd36e077b51192a313d0323699df502e1f8e74684c6753633db3d45957",
+  "archiveDigest": "ff18818839e869dee2688b12ee570af235a4d2f90a5eac4877f185a3fa4906c8",
+  "specDigest": "1d51f604d9315325e9a5753f5b0ec873c8b4c89244f5954d01ab9999de50ac6b",
   "tasksDigest": "1bfda4543ac28cca353cfa6afef58b5fe2b9c00c873a2edd505d56a84e07651e",
   "evidenceDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "knownGaps": []
