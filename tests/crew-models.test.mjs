@@ -54,7 +54,13 @@ assert.equal(session.content.next,null);assert.ok(show().some(v=>v.includes('sig
 assert.doesNotMatch(show().join(' '),/Next start:/);
 assert.doesNotMatch(show().join(' '),/@|ref1|ref2/);
 assert.deepEqual(view.modelPage.session.content.groups[0].rows.map(r=>r[1]).join(','),'unlisted,opus');
+assert.deepEqual([...session.content.columns],['#','Model','Account','Floor','Effort','Quota left']);
+assert.deepEqual([...session.content.groups[0].rows[0]],['1','unlisted','sample (2)','—','Auto','Unknown']);
 function checkHeading(tree){
+  const row=find(tree,'model-0-0');
+  assert.ok(!words(row).includes('claude'));
+  assert.deepEqual(words(find(row,'model-0-0-login')),['sample (2)']);
+  assert.deepEqual(words(find(row,'model-0-0-floor')),['—']);
   assert.ok(words(tree).includes('Coordinator'));
   assert.ok(!find(tree,'model-next')&&!find(tree,'model-help'));
   assert.ok(!words(tree).some(v=>v==='Next start'||v.startsWith('How it works')));
@@ -95,6 +101,8 @@ s.move(2,0,3,0);assert.equal(s.content.groups[2].list,undefined);assert.equal(s.
 click(render(),'group-4-add');page.dialog.input.set_value('no result');assert.match(words(overlay()).join(' '),/No matching/);
 click(overlay(),'model-custom');page.dialog.input.set_value('provider/custom');click(overlay(),'model-save');click(overlay(),'model-save');
 assert.equal(s.content.groups[4].rows[0][1],'provider/custom');
+assert.equal(s.content.groups[4].list.profiles[0].harness,'a1');
+assert.equal(s.content.groups[0].list.profiles[1].harness,'claude');
 s.rule(null,'Later');assert.match(s.rule(1,null),/last/);s.rule(2,null);s.rule(1,'Changed');
 assert.deepEqual(Object.keys(s.changes.find(c=>c.op==='set-rule').rule),['when']);
 s.openScope({project:'demo'});assert.equal(s.content.groups[0].rows.length,2);assert.equal(s.content.groups[1].list,undefined);

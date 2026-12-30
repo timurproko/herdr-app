@@ -14,7 +14,7 @@
 
 ## 4. Remove the Agent display column
 
-- [ ] 4.1 Update worker display rows, headings, widths and cell bindings together. Check wide and narrow rows, actual account, floor, effort and quota values, and preserved harness selection through add and edit in the Crew models fixture.
+- [x] 4.1 Update worker display rows, headings, widths and cell bindings together. Check wide and narrow rows, actual account, floor, effort and quota values, and preserved harness selection through add and edit in the Crew models fixture.
 
 ## 5. Align Account text
 

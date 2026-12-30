@@ -93,7 +93,7 @@ function destination(element,p,gi,i,t,empty=false){
     });
 }
 function worker(t,p,g,gi,i,cx) {
-  const r=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
+  const [number,model,account,floor,effort,quota]=g.rows[i], profile=g.list.profiles[i], s=p.session, id=`model-${gi}-${i}`, drag=p.drag;
   const edit=drag.guard((_e,cx)=>editRow(p,cx,gi,i,profile));
   const move=drag.guard((_e,cx)=>open(p,cx,'move',{from:gi,i,gi:gi?0:1}));
   const grip=drag.cursor(icon(t,id+'-move','grip','Move or copy',move).tab_index(0)
@@ -109,20 +109,20 @@ function worker(t,p,g,gi,i,cx) {
       cx.stop_propagation();cx.notify();
     }));
   const chip=h_flex().flex_1().min_w(0).h(24).rounded(U.radius).border_1().border_color(t.border).bg(t.surface).items_center()
-    .child(quiet(t,id+'-edit',text(t,s.display(r[1])),edit).flex_1().min_w(0).tooltip(r[1])
+    .child(quiet(t,id+'-edit',text(t,s.display(model)),edit).flex_1().min_w(0).tooltip(model)
       .on_mouse_down('left',(e,cx)=>{if(!p.busy)drag.begin(id,e,cx,{meta:{gi,i}});cx.stop_propagation();}))
     .child(icon(t,id+'-remove','close','Remove model',(_e,cx)=>{if(!p.busy){s.edit(gi,i,null);cx.notify();}}));
   const state=g.effective.states[i];
   const color=state.bad||state.low?t.blocked:state.known?t.done:t.muted;
-  const status=h_flex().w(87).items_center().justify_end().gap(4).tooltip(r[6])
+  const status=h_flex().w(87).items_center().justify_end().gap(4).tooltip(quota)
     .when(state.next&&state.known,e=>e.child(div().size(6).rounded_full().bg(color)))
-    .when(!state.next&&state.known&&!state.low,e=>e.child(div().w(27).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).w(r[6]).bg(color))))
-    .child(text(t,`${state.next?'Next · ':''}${r[6]}`).text_size(11).text_color(color));
-  const tools=[quiet(t,id+'-login',text(t,r[3]),edit).tooltip(r[3]).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
-    quiet(t,id+'-floor',r[4],edit).w(42).tooltip('Quota floor'),
-    div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:r[5]}))];
-  const row=line().gap(5).h(U.field).child(grip).child(text(t,r[0]).w(16)).child(chip);
-  if(!p.narrow)row.child(text(t,r[2]).w(46).text_color(t.muted)).children(tools);
+    .when(!state.next&&state.known&&!state.low,e=>e.child(div().w(27).h(4).rounded(2).bg(t.border).child(div().h(4).rounded(2).w(quota).bg(color))))
+    .child(text(t,`${state.next?'Next · ':''}${quota}`).text_size(11).text_color(color));
+  const tools=[quiet(t,id+'-login',text(t,account),edit).tooltip(account).when(p.narrow,e=>e.flex_1()).when(!p.narrow,e=>e.w(110)),
+    quiet(t,id+'-floor',floor,edit).w(42).tooltip('Quota floor'),
+    div().w(92).child(select(t,p,id+'-effort','Effort',s.efforts(profile.harness),profile.effort,v=>s.edit(gi,i,{...profile,effort:v}),{compact:true,caption:effort}))];
+  const row=line().gap(5).h(U.field).child(grip).child(text(t,number).w(16)).child(chip);
+  if(!p.narrow)row.children(tools);
   row.child(status);
   const block=p.narrow?v_flex().py(4).child(row).child(line().pl(30).children(tools)):row;
   return destination(drag.item(block.id(id),id),p,gi,i,t);
@@ -148,7 +148,7 @@ function group(t,p,g,gi,cx) {
     .child(div().w(98).child(select(t,p,`group-${gi}-effort`,'Default effort',s.efforts(),g.list?.effort,v=>s.effort(gi,v),{disabled:!g.list,compact:true,caption:g.effort})))
     .child(quiet(t,`group-${gi}-add`,'+ Add model',add)));
   if(!g.rows.length)return el.child(destination(quiet(t,`group-${gi}-empty`,g.empty,add).w_full().text_color(t.muted),p,gi,0,t,true));
-  if(!p.narrow)el.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,46,110,42,92,87].map((w,i)=>
+  if(!p.narrow)el.child(line().gap(5).pl(29).border_t(1).border_color(t.border).pt(4).children([16,0,110,42,92,87].map((w,i)=>
     text(t,s.content.columns[i]).text_color(t.muted).when(!!w,e=>e.w(w)).when(!w,e=>e.flex_1()))));
   el.child(v_flex().w_full().children(g.rows.slice(start,start+batch).map((_,i)=>worker(t,p,g,gi,i+start,cx))));
   const move=delta=>(_e,cx)=>{p.start[gi]=start+delta;cx.notify();};
