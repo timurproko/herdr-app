@@ -171,7 +171,7 @@ export function modelClient(machine, current, send = invoke) {
       if (plan.blocked || !Number.isInteger(next) || next < 0 || row?.status !== 'next' ||
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
           !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
-          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Crew → Models.');
+          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Crew → Intelligence.');
       let account = 'Provider login';
       if (row.harness === 'claude') {
         if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
@@ -189,7 +189,7 @@ export function modelClient(machine, current, send = invoke) {
       if (!plan.blocked && plan.choiceToken === choiceToken && plan.revision === revision && plan.next === next &&
           plan.candidates?.[next]?.status === 'next') return {home,revision,choiceToken};
     }
-    throw Error('The coordinator choice changed again. Review Models before starting Crew.');
+    throw Error('The coordinator choice changed again. Review Crew Intelligence before starting Crew.');
   }
   return {load, call, probe, startPlan, get home() { return home; }, get folder() { return folder; }};
 }

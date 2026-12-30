@@ -152,13 +152,13 @@ for(const target of [null,'crew']){
   const rows=['requirements-toggle','projects-toggle','models','settings-toggle'].map(id=>find(card,'st-plugin-crew-'+id));
   assert.ok(rows.every((row,i)=>row&&row.attrs.h[0]===item.attrs.h[0]&&(!i||nodes(card).indexOf(rows[i-1])<nodes(card).indexOf(row))));
   assert.equal(item.attrs.px[0],rows[0].attrs.px[0]);assert.equal(item.attrs.pr[0],rows[0].attrs.pr[0]);
-  assert.equal(item.attrs.accessibility_label[0],'Models');assert.ok(item.attrs.hover&&item.attrs.focus);
-  assert.equal(item.kids.length,2);assert.equal(item.kids[0].kids[0],'Models');assert.equal(item.kids[1],find(item,'st-plugin-crew-models-chevron'));
+  assert.equal(item.attrs.accessibility_label[0],'Intelligence');assert.ok(item.attrs.hover&&item.attrs.focus);
+  assert.equal(item.kids.length,2);assert.equal(item.kids[0].kids[0],'Intelligence');assert.equal(item.kids[1],find(item,'st-plugin-crew-models-chevron'));
   if(target)item.attrs.on_key_down[0]({key:'enter'},h.cx);else item.attrs.on_click[0]({},h.cx);
   assert.equal(page.pluginTarget,target);
   const child=page.render(h.cx),back=find(child,'st-plugin-text-back');
   assert.deepEqual(find(back,'st-plugin-text-back-label').kids,['Plugins']);
-  assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew models')));
+  assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew Intelligence')));
   assert.notEqual(scrollOf(child,'st-body'),scroll);
   back.attrs.on_click[0]({},h.cx);await h.flush();
   const returned=page.render(h.cx);

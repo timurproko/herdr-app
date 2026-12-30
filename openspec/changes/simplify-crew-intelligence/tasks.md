@@ -2,7 +2,7 @@
 
 ## 1. Rename the page and its entry
 
-- [ ] 1.1 Set the visible and accessible row name to Intelligence and the title to Crew Intelligence. Update page references in launch guidance and docs. Cover both navigation paths, unchanged IDs and return to Plugins in `tests/settings-back-button.test.mjs`.
+- [x] 1.1 Set the visible and accessible row name to Intelligence and the title to Crew Intelligence. Update page references in launch guidance and docs. Cover both navigation paths, unchanged IDs and return to Plugins in `tests/settings-back-button.test.mjs`.
 
 ## 2. Simplify the Coordinator heading
 

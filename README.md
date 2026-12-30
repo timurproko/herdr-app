@@ -149,9 +149,9 @@ core privileges are **not** part of `npm test` and require separate approval.
 - Keep service operations out of appearance code. Settings may compose feature UIs without owning their worker implementations.
 - No hot-reload watcher, daemon, desktop restart or terminal-input injection is installed.
 
-## Crew models
+## Crew Intelligence
 
-In **Settings → Plugins**, click **Models** on the Crew card, between Projects
+In **Settings → Plugins**, click **Intelligence** on the Crew card, between Projects
 and Settings. You don’t need to expand Settings. **Plugins** takes you back to
 the same scroll position. The page shows the selected machine’s saved choices. The running coordinator, Crew’s next-start plan and your edits are
 separate. Model Auto uses the ordered backups. Each Claude coordinator choice
