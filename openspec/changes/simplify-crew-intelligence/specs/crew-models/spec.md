@@ -67,6 +67,12 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 ### Requirement: Ordered worker editing
 Worker models SHALL support Normal, Hard, Simple, On demand, numbered rules and coordinator, project and role overrides. Editing SHALL preserve unmodified fields, scoped inheritance, rule numbers and on-demand positions. Local drafts SHALL support the approved pointer and keyboard interactions.
 
+#### Scenario: Navigate worker cards
+- **WHEN** a person views worker lists or navigates them by Jump to, keyboard or drag
+- **THEN** the tiers follow On demand, Hard, Normal, Simple in that order, with numbered rules still grouped after Normal and Not in use last
+- **AND** Not in use presents its heading, hint and chips in the same bordered card layout as the tiers
+- **AND** the display order alone changes neither saved configuration nor dispatch or fallback order
+
 #### Scenario: Read a worker list
 - **WHEN** a worker list has rows
 - **THEN** the wide table shows #, Model, Account, Floor and Effort in order, with account values left-aligned to the Account heading

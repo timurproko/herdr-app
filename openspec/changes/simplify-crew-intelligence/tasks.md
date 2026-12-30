@@ -35,3 +35,11 @@
 ## 9. Contain modal scrolling
 
 - [ ] 9.1 Reuse the Settings scroll frame and visible scrollbar in the shared model dialog and contain wheel input without intercepting native list scrolling. Add a windowless long-catalog test for scrollbar binding, modal wheel containment including boundaries and backdrop, and unchanged background position on dismissal.
+
+## 10. Present Not in use as a tier card
+
+- [ ] 10.1 Reuse the tier card and heading row around Not in use, its hint and chips. Compare card styling and exercise unused-model selection and paging in a windowless fixture.
+
+## 11. Reorder worker blocks
+
+- [ ] 11.1 Present On demand, Hard, Normal, Simple and finally Not in use. Cover rule placement, Jump to, keyboard and drag destinations and preserved policy keys in targeted Crew models and apply fixtures.

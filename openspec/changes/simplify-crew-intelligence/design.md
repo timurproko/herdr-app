@@ -17,8 +17,10 @@ Keep one settings page, its navigation state and its stored choices. No new layo
 - The generic button centers its child and the small variant adds horizontal padding. Use shared table text-cell styling to align account text at the header’s leading edge rather than nudging it or changing unrelated buttons. Keep click targets and truncation.
 - Plugins adds a page inset beyond `dialogScrollBody`; the model page currently uses that helper on the scrolling element itself. Share the Plugins content inset across both paths, including the scrollbar gutter, without hard-coding screenshot pixels. Keep the native scroll handle and list children addressable by index rather than wrapping all groups in one scroll item.
 - In a separate final table change, remove the Quota left heading, width and status cell, including its Next marker. Keep quota evidence and effective ordering independent of this presentation. Recheck the five remaining columns and compact tools row.
-
 - The shared model editor body uses bare vertical overflow and its overlay only stops mouse presses. Reuse the Settings scroll frame, inner content and visible scrollbar bound to the dialog body, independent of the page handle. Let native list scrolling consume the wheel first, then contain remaining events at the modal boundary, including the backdrop and list limits. Apply this to the shared editor rather than building a picker-specific scroller.
+
+- Reuse the tier card and heading row for Not in use, including its hint, chips and paging. Keep scope actions outside the card.
+- Order the displayed groups once so Jump to, drag targets and keyboard destinations agree. Retain numbered rules with Normal in their existing relative order and leave Not in use last. Keep stable list keys and the default Normal destination for unused picks; do not reorder policy data.
 
 ## Risks / Trade-offs
 
