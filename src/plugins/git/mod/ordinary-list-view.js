@@ -11,15 +11,10 @@ import { layoutKey } from './painted-layout.js';
 import { noticeCard, noticeFooter, isRepositoryEmptyState } from './notice-footer.js';
 import * as panelKit from './panel-kit.js';
 import { GITHUB_RETRYING } from './pulls.js';
-import { NOTICE_FOOTER_MAX, LIST_INSET, REPOSITORY_LINE_HEIGHT, key } from './view-shared.js';
+import { NOTICE_FOOTER_MAX, LIST_INSET, key } from './view-shared.js';
 
-// Feedback replaces a repository header, not a PR title. Keep the same
-// 28px row and 8px inner inset; wrapping adds height below its first line.
 export function bodyMessage(self,t,id,text,{error=false}={}) {
-  const lineHeight=U.font*1.5;
-  return div().id(id).flex_none().w_full().px(8).py((U.control-lineHeight)/2).min_h(U.control)
-    .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error&&text!==GITHUB_RETRYING?t.ansi1:t.dim)
-    .child(div().min_w(0).whitespace_normal().child(self.repositoryDisplayText(text)));
+  return panelKit.panelMessage(t,id,{text:self.repositoryDisplayText(text),error:error&&text!==GITHUB_RETRYING});
 }
 
 export function noticeFooterLimit(self) {
@@ -150,7 +145,6 @@ export function renderPullList(self,t, f,entry) {
     .when(Boolean(swap), el => el.child(self.swapOverlay(t,swap)));
 }
 
-export function loadingMessage(self,t,id,animated=true) {
-  return panelKit.panelMessage(t,id,{loading:true,lineHeight:REPOSITORY_LINE_HEIGHT,animated:animated&&!self.motionReduced,
-    ...(animated&&self.motionReduced?{indicator:div().size(U.statusSize).flex_none().rounded_full().bg(t.working).opacity(0.35)}:{})});
+export function loadingMessage(self,t,id) {
+  return panelKit.panelMessage(t,id,{loading:true});
 }

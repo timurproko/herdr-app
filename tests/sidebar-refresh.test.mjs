@@ -56,7 +56,7 @@ async function harness(feature, pluginOn = true) {
     shared: () => null,
     spaces: () => [{id: 'space', active: true, folder: place.cwd}], panes: () => [], terminals: () => [],
     focused: () => ({pane: null, cwd: place.cwd}), props: () => ({}), home: () => '/home',
-    theme: () => ({}), settings: () => ({}), window: () => ({platform: 'linux'}), layout: () => gitShown?({id:'panel',children:[{id:'panel-body',active:'changes'}]}):null,
+    theme: () => ({}), settings: () => ({reduced_motion:false}), window: () => ({platform: 'linux'}), layout: () => gitShown?({id:'panel',children:[{id:'panel-body',active:'changes'}]}):null,
     run() {}, openOverlay() {}, closeOverlay() {}, nextCommand: () => new Promise(() => {}), hc: async () => ({code:1,stdout:''}), readTextFile: async () => '', writeTextFile: async () => null, notify() {}, watchFolder: () => new Promise(() => {}),
     exec: (cmd, args) => {
       ({command:cmd,args}=githubInvocation(cmd,args,{}));
@@ -150,7 +150,7 @@ for (const feature of ['files', 'changes']) {
     h.button().attrs.on_click[0]({}, h.cx);
     assert.ok(h.notify > before, 'Refresh requests an immediate busy redraw');
     state(h.button(), true);
-    assert.equal(Boolean(h.progress()), feature==='changes', 'Files uses its icon; shown warm Git uses its loading line');
+    assert.ok(h.progress(), 'Empty Files refresh and warm Git both use the header line');
     assert.equal(h.close().attrs.disabled[0], false, 'Close stays available during refresh');
     const count = h.calls.length;
     h.button().attrs.on_click[0]({}, h.cx);

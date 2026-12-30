@@ -116,7 +116,7 @@ try {
   for(const name of ['custom-settings','custom-files','custom-changes']){
    put(`mods/${name}/keep`,name);
    put(`mods/${name}/ui.js`,'.rounded_full().bg(color)');
-   put(`mods/${name}/panel-kit.js`,'div().id(`${id}-text`); h_flex().id(id)');
+   put(`mods/${name}/panel-kit.js`,'div().id(`${id}-text`); div().id(id).flex_none().w_full().px(8)');
    put(`mods/${name}/main.js`,'h_flex().id(`file-${path}`); div().flex_1().min_w(0).truncate().child(entry.name)');
   }
   put('mods/custom-settings/settings-kit.js',mode==='setup-error'?'':settingsSource);

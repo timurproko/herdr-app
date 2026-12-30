@@ -33,7 +33,7 @@ for(const warm of [false,true])for(const failure of ['incident','auth','unknown'
  assert.equal(find(tree,'git-read-error'),undefined);assert.equal(find(tree,'git-outage'),undefined);
  if(failure==='unknown'){assert.equal(p.pullsDue('open'),false,'Unknown failure cannot hot-loop from render');continue;}
  clock+=300000;tree=h.render(()=>p.renderPulls(t));const notice=find(tree,'git-outage');assert.ok(notice);assert.match(words(notice).join(' '),/GitHub is not responding\. Retrying\./);assert.equal(notice.attrs.text_color[0],t.dim);
- if(warm)assert.ok(find(tree,'pr-1'));else assert.match(words(tree).join(' '),/Loading/);
+ if(warm)assert.ok(find(tree,'pr-1'));else assert.match(words(tree).join(' '),/Refreshing…/);
  // Success clears the neutral line using the existing wake, not a new timer.
  broken=false;const wake=timers.find(timer=>timer.at===p.readWake.due);wake.fn(h.cx);await tick();assert.equal(find(h.render(()=>p.renderPulls(t)),'git-outage'),undefined);
  p.pullDeferrals.open={quiet:true,kind:'remote',remote:true,since:clock-600000};p.readScopeSince=clock;assert.equal(p.outageNotice(),null,'New scope cannot inherit previous outage age');

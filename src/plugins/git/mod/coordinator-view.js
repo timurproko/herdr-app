@@ -66,7 +66,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
   // Safety observes the same revealed slots we just projected. Its timer and
   // continuations still compute independent live facts, without this frame.
   self.syncChecksFallback(cx,frame,{repositories,paging});
-  const loading=self.panelLoading(frame);
+  const loading=cold||self.panelLoading(frame);
   return v_flex().id('changes').relative().size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
     .child(self.renderPart('panel-header',()=>h_flex().id('changes-header').relative().bg(t.surface).h(U.section).flex_none().pl(4).pr(U.gutter).gap(U.gap).items_center().border_b(1).border_color(t.border)
       .on_hover((hovered,view)=>{self.headerHovered=hovered;view.notify();})
@@ -108,7 +108,7 @@ export function renderAggregate(self,cx,t,catchingUp=false) {
     .when(setup,el=>el.child(self.liveCIInfo(t)))
     .when(Boolean(enrollment),el=>el.child(enrollment))
     .when(Boolean(footer),el=>el.child(footer))
-    .when(self.syncLoadingLine(loading && !cold,cx,cold,frame),el=>el.child(self.loadingLine(t,cx).top(U.section)));
+    .when(self.syncLoadingLine(loading,cx,frame),el=>el.child(self.loadingLine(t,cx).top(U.section)));
 }
 
 export function ordinaryEnrollmentKey(self,repository,snapshot) {

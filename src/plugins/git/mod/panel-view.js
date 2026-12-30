@@ -130,8 +130,7 @@ export function renderPanel(self,cx,frame) {
   }
   const entry=self.entryPresentation(f,mismatch);
   const notice=self.panelNotice==='setup'?'setup':(!entry||entry.context===self.context&&entry.repository?.repo?.name===self.repo?.name)&&f.noticeScope===self.notices?.scope?self.panelNotice:null;
-  const t=theme(),busy=entry.busy;
-  const cold=entry?entry.cold:self.pullFeedback(undefined,f).cold,loading=(entry?entry.lineActive:self.panelLoading(f))&&!cold;
+  const t=theme(),loading=entry.cold||entry.mask||entry.lineActive;
   const rootError=entry.rootError;
   const rootRetryable=Boolean(self.rootDeferred||rootError&&rootError!=='Not a git repository');
   return v_flex().id('changes').size_full().min_h(0).on_size_change((size,view)=>self.measureNoticePanel(size,view)).rounded(8).overflow_hidden().bg(t.background).border_1().border_color(t.input).text_color(t.foreground).text_size(U.font)
@@ -154,5 +153,5 @@ export function renderPanel(self,cx,frame) {
       .child(self.segment(t, 'git-view-closed', 'Closed', self.view === 'closed', cx => self.setView('closed', cx)))
       .child(div().flex_1()).child(self.disclosureButton(t,f))))
     .child(self.renderPart('pull-list',()=>self.renderPulls(t,f,entry,notice)))
-    .when(self.syncLoadingLine(loading,cx,cold,f), el => el.child(self.loadingLine(t,cx))));
+    .when(self.syncLoadingLine(loading,cx,f), el => el.child(self.loadingLine(t,cx))));
 }

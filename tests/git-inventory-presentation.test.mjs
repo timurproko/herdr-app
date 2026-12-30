@@ -7,7 +7,7 @@ const entry=(repo,n,pr=true)=>({link:{repo,number:n,key:`${repo}#${n}`,targets:[
 const render=()=>h.render(()=>p.renderAggregate(h.cx,t));
 const bodyLoading=tree=>find(tree,'git-task-waiting');const activity=tree=>find(tree,'git-loading-track');
 a.entries.set('fixture/a#1',entry('fixture/a',1));a.entries.set('fixture/b#2',entry('fixture/b',2,false));
-let tree=render();assert.ok(bodyLoading(tree));assert.equal(find(tree,'task-repo-header-fixture/a'),undefined);assert.equal(activity(tree),undefined);
+let tree=render();assert.ok(bodyLoading(tree));assert.equal(find(tree,'task-repo-header-fixture/a'),undefined);assert.ok(activity(tree));assert.deepEqual(words(bodyLoading(tree)),['Refreshing…']);
 assert.ok(tree.kids.indexOf(bodyLoading(tree))>tree.kids.indexOf(find(tree,'git-views')));assert.ok(tree.kids.indexOf(bodyLoading(tree))<tree.kids.indexOf(find(tree,'task-pulls-scroll')),'Cold Loading is above the scroller, never the footer');
 // A failed sibling is visible immediately; it cannot leak the healthy cold row.
 a.entries.get('fixture/b#2').error={kind:'read',message:'Fixture refusal; refresh to retry'};
@@ -32,7 +32,7 @@ a.entries.set('fixture/c#3',entry('fixture/c',3,false));a.entries.get('fixture/c
 tree=render();assert.equal(bodyLoading(tree),undefined);assert.ok(activity(tree));assert.equal(find(tree,'task-repo-header-fixture/c'),undefined);
 a.readWake={due:Date.now()+100000};tree=render();assert.equal(activity(tree),undefined,'Quiet cooldown is not an endlessly active warm request');assert.equal(bodyLoading(tree),undefined);assert.ok(find(tree,'pr-fixture/a#1'));
 // Verification keeps prior list but grants no worker target and no Stale text.
-context={...context,stale:true,loading:true,verification:{reason:'transport-error',at:1000,generation:7}};a.context=context;tree=render();assert.equal(bodyLoading(tree),undefined);assert.ok(activity(tree));assert.doesNotMatch(words(tree).join(' '),/Stale|Loading/);
+context={...context,stale:true,loading:true,verification:{reason:'transport-error',at:1000,generation:7}};a.context=context;tree=render();assert.equal(bodyLoading(tree),undefined);assert.ok(activity(tree));assert.doesNotMatch(words(tree).join(' '),/Stale|Loading|Refreshing…/);
 assert.equal(a.target(a.rows('open')[0]),null,'Unverified activity still refuses worker actions');
 assert.equal(activity(tree).attrs.tooltip,undefined,'Removed header diagnostic tooltip has no replacement');
 context={...context,loading:false};a.context=context;assert.equal(activity(render()),undefined,'Failed verification waiting for retry has no active animation');

@@ -10,9 +10,15 @@ p.pullsDue=()=>false;p.agentLinks.refresh=()=>{};p.syncAggregate=()=>false;
 const animations=tree=>nodes(tree).filter(n=>n.attrs.loop||n.attrs.spin);
 const track=tree=>find(tree,'git-loading-track');
 const noBulbs=tree=>{assert.equal(find(tree,'git-task-activity'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);};
-const pulse=tree=>{const animation=animations(tree);assert.equal(animation.length,1);const dot=animation[0];assert.equal(dot.attrs.loop[0],'opacity');assert.deepEqual({...dot.attrs.loop[1]},{from:0.25,to:1,period:1100,easing:'ease-in-out'},'Cold pulse matches Plugins Checking, independently of the warm line');assert.equal(dot.attrs.size[0],7);assert.equal(track(tree),undefined);noBulbs(tree);};
+const pulse=tree=>{
+ const animation=animations(tree);assert.equal(animation.length,1);
+ const glow=find(track(tree),'git-ci-line');assert.equal(animation[0],glow);
+ assert.equal(glow.attrs.loop[0],'opacity');assert.deepEqual({...glow.attrs.loop[1]},{from:0.65,to:0,period:2400,easing:'ease-in-out'});
+ assert.equal(words(tree).filter(word=>word==='Refreshing…').length,1);noBulbs(tree);
+};
 // Warm authoritative empty results keep their empty presentation and only the line.
 p.pulls.open=[];p.commitRepository();p.agentResolved=JSON.stringify(h.place);p.selectionOwner().commit(p.selectionInput());p.publishedEntryIdentity=p.captureInput().entryIdentity;
+const settled=h.render(()=>p.render(h.cx));
 for(const flag of ['loading','pullLoading','relatedRequest','fallbackRequest']) {
  p[flag]=true;let tree=h.render(()=>p.render(h.cx));assert.ok(track(tree),flag);noBulbs(tree);
  assert.equal(animations(tree).length,1,`${flag}: line is the only warm animation`);
@@ -26,19 +32,24 @@ p.loading=true;p.pullLoading=true;p.loading=false;assert.ok(track(h.render(()=>p
 // Identity is already known, but its first page is not. An admitted cold read
 // of an expanded repository shows Loading and an actionable first-page failure.
 p.sectionEntry=true;p.pulls.open=null;p.loading=false;p.pullLoading=true;p.repositoryOwner().clearPublication();p.commitRepository();
-const ordinary=h.render(()=>p.render(h.cx));pulse(ordinary);assert.ok(words(find(ordinary,'git-empty')).includes('Loading'));
+const ordinary=h.render(()=>p.render(h.cx));pulse(ordinary);assert.deepEqual(words(find(ordinary,'git-empty')),['Refreshing…']);
+const coldLine=p.loadingLineState;
+p.pulls.open=[];p.commitRepository();const overlapping=h.render(()=>p.render(h.cx));
+assert.ok(track(overlapping));assert.equal(p.loadingLineState,coldLine,'Cold-to-warm overlap keeps the same line');
+assert.deepEqual(words(find(overlapping,'git-empty')),['No open pull requests']);
+p.pulls.open=null;p.commitRepository();
 assert.equal(find(ordinary,'task-repo-header-owner/repo'),undefined);
 p.pullLoading=false;p.pullError='Synthetic page failure';let failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'));assert.equal(animations(failure).length,0);
 // Saved folding cannot suppress a cold bootstrap; actionable failures still
-// replace Loading, and the next admitted retry restores the cold dot.
+// replace the pending message, and the next admitted retry restores the glow.
 p.foldedRepositories.add('owner/repo');p.invalidateDisclosure();
 failure=h.render(()=>p.render(h.cx));assert.ok(words(failure).includes('Synthetic page failure'),'Folding never hides an actionable failure');assert.equal(animations(failure).length,0);
 p.pullError=null;p.pullLoading=true;const deferred=h.render(()=>p.render(h.cx));
-assert.ok(words(find(deferred,'git-empty')).includes('Loading'),'Saved folds retain cold Loading during bootstrap');pulse(deferred);p.pullLoading=false;
+assert.ok(words(find(deferred,'git-empty')).includes('Refreshing…'),'Saved folds retain cold Loading during bootstrap');pulse(deferred);p.pullLoading=false;
 assert.equal(find(deferred,'task-repo-header-owner/repo'),undefined);
 p.foldedRepositories.clear();p.invalidateDisclosure();
 const a=new h.AggregatePulls({shown:()=>shown});p.aggregate=a;a.context=context;p.context='tasks:one';
-let coordinator;
+let coordinator,coordinatorEmpty;
 for(const state of ['cold','warm','background','verification','safety']) {
  a.entries.clear();a.pending.clear();a.fallbackBusy=false;a.returning=false;a.published=null;context={...context,stale:false,loading:false};a.context=context;
  if(state==='verification'){context={...context,stale:true,loading:true};a.context=context;}
@@ -46,14 +57,24 @@ for(const state of ['cold','warm','background','verification','safety']) {
  else {a.pending.set('request',{});if(state!=='cold')a.published=new Map();else a.entries.set('fixture/a#1',{link:{repo:'fixture/a',targets:[]},pr:null,error:null});}
  const tree=h.render(()=>p.renderAggregate(h.cx,t));noBulbs(tree);
  if(['cold','verification'].includes(state)) {pulse(tree);if(state==='cold')coordinator=tree;}
- else {assert.ok(track(tree),state);assert.equal(animations(tree).length,1);assert.equal(find(tree,'git-task-waiting'),undefined);}
+ else {if(state==='warm')coordinatorEmpty=tree;assert.ok(track(tree),state);assert.equal(animations(tree).length,1);assert.equal(find(tree,'git-task-waiting'),undefined);}
  shown=false;assert.equal(p.panelLoading(),false);shown=true;enabled=false;assert.equal(p.panelLoading(),false);enabled=true;
 }
 // Compare position relative to the tab-strip bottom, not a whole-window offset.
 for(const zoom of [1,1.3]) {
- const position=(tree,id)=>{const g=rowGeometry(tree,390,zoom,600),tabs=g.get(find(tree,'git-views')),message=g.get(find(tree,id));return (message.y-tabs.y-tabs.height)/zoom;};
- assert.ok(Math.abs(position(ordinary,'git-empty')-position(coordinator,'git-task-empty'))<0.001,'Cold messages have identical top placement');
- assert.ok(Math.abs(position(ordinary,'git-empty')-4)<0.001);
+ const position=(tree,id)=>{
+  const g=rowGeometry(tree,390,zoom,600),tabs=g.get(find(tree,'git-views')),message=g.get(find(tree,id)),label=g.get(find(tree,id+'-text'));
+  return [label.x/zoom,(label.y-tabs.y-tabs.height)/zoom,label.height/zoom,(message.y-tabs.y-tabs.height)/zoom];
+ };
+ const expected=position(settled,'git-empty');assert.ok(Math.abs(expected[3]-4)<0.001);
+ for(const [tree,id] of [[ordinary,'git-empty'],[coordinator,'git-task-empty'],[coordinatorEmpty,'git-task-empty']]){
+  position(tree,id).forEach((value,i)=>assert.ok(Math.abs(value-expected[i])<0.001,`${id} aligns with the ordinary empty row`));
+  // Ordinary progress is relative to the body; coordinator progress is
+  // relative to the whole panel. Both use the existing header boundary.
+  const body=find(tree,'git-panel-body');
+  assert.equal(track(tree).attrs.top[0],body?0:h.U.section);
+  assert.ok((body??tree).kids.includes(track(tree)));
+ }
 }
 a.pending.clear();a.fallbackBusy=false;context={...context,loading:false};a.context=context;
 assert.equal(p.panelLoading(),false,'Stale failed verification awaiting retry is not active work');
@@ -74,7 +95,8 @@ const changed=p.loadingLine({...t,accent:'#bbaa44'});assert.notEqual(p.loadingLi
 assert.equal(find(changed,'git-ci-line').kids[0].attrs.background[0].to,'#bbaa44');
 p.loadingLine(t);
 p.motionReduced=true;assert.equal(animations(p.loadingLine(t)).length,0);assert.equal(animations(p.loadingMessage(t,'reduced')).length,0);
-p.motionReduced=false;const dot=animations(p.loadingMessage(t,'normal'))[0],line=animations(p.loadingLine(t))[0];assert.equal(dot.attrs.loop[1].period,1100,'Cold dot matches Plugins Checking');assert.equal(line.attrs.loop[1].period,2400,'Warm line retains its cadence');assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(line.attrs.loop[1].to,0,'Native loop starts at its to endpoint');
+const reduced=h.render(()=>p.renderAggregate(h.cx,t));assert.equal(track(reduced).attrs.opacity[0],0.35);assert.equal(animations(reduced).length,0);assert.ok(words(reduced).includes('Refreshing…'));
+p.motionReduced=false;assert.equal(animations(p.loadingMessage(t,'normal')).length,0);
 // Finite lifecycle callbacks, never a JavaScript animation frame loop. Native
 // transitions must be declared at zero in a prior frame before revealing.
 {
@@ -100,7 +122,7 @@ p.motionReduced=false;const dot=animations(p.loadingMessage(t,'normal'))[0],line
  tree=draw(true);await flush();draw(false);assert.equal(p.loadingLineState,null,'Short work before reveal never flashes');step(16);assert.equal(timers.length,0);
  draw(true);await flush();step(16);draw(true);step(16);draw(true);draw(false);await flush();p.context='replacement';draw(true);const replacement=p.loadingLineState;step(140);assert.equal(p.loadingLineState,replacement,'Retired context exit cannot clear newer feedback');await flush();step(16);draw(true);step(16);draw(true);
  p.aggregate.presentationGeneration='new-provider';draw(true);const generated=p.loadingLineState;assert.notEqual(generated,replacement,'Provider generation retires the previous presentation');
- assert.equal(p.syncLoadingLine(false,cx,true),false,'Cold Loading immediately removes even an exiting warm line');assert.equal(p.loadingLineState,null);
+ assert.ok(draw(true));assert.equal(p.loadingLineState,generated,'Repeated work in the new scope shares its line');
  shown=false;assert.equal(draw(true),null,'Hide retires feedback immediately');shown=true;draw(true);await flush();enabled=false;assert.equal(draw(true),null,'Disable retires feedback immediately');enabled=true;while(timers.length)step(timers[0].ms);
  p.motionReduced=true;tree=draw(true);assert.equal(tree.attrs.opacity[0],0.35);assert.equal(tree.attrs.transition,undefined);assert.equal(animations(tree).length,0);assert.equal(draw(false),null);p.motionReduced=false;
  draw(true);await flush();p.renderClosed=true;p.loadingLineState=null;while(timers.length)step(timers[0].ms);assert.equal(p.loadingLineState,null,'Close rejects old arming callbacks');p.renderClosed=false;

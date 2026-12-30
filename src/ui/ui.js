@@ -38,7 +38,7 @@ export function inlineRename(t,{id,target,input,inputLabel,applyId,cancelId,onAp
         iconButton(t,{id,icon,label,tooltip:`${label} (${key})`,color:t.muted,enabled,onClick})
           .when(enabled, el => el.tab_index(0).focus(s => s.bg(subtleActionFill(t)))))));
 }
-// Shared inline working feedback: Plugins Checking and sidebar Loading.
+// Inline working feedback for Settings, including Plugins Checking.
 export const WORKING_STATUS = Object.freeze({ gap: 4 });
 // Working is a softly flashing bulb; finished uses the same-sized solid bulb.
 // Native opacity animation avoids rotating/raster-resampling a tiny icon.

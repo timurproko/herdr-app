@@ -152,7 +152,7 @@ for(const view of ['closed','open'])for(const kind of ['folded','unfolded','empt
   assert.equal(find(first,body),undefined);assert.equal(find(first,'git-task-empty'),undefined);
  } else if(kind==='unfolded') {
   assert.equal(find(first,header),undefined,'An unread expanded section has no invented rows or header');
-  assert.equal(words(find(first,'git-task-empty')).join(''),'Loading');
+  assert.equal(words(find(first,'git-task-empty')).join(''),'Refreshing…');
  } else {
   assert.equal(find(first,header),undefined);
   assert.equal(words(find(first,'git-task-empty')).join(''),`No ${view} pull requests`);
@@ -222,7 +222,7 @@ selected='coordinator';paint();await tick();remoteAggregate.focus(remotePR,remot
 // Cold local verification must not reuse pc2 rows or allow old read completions.
 f.invalidateFleet();const pendingStatus=gate();statusGate={...pendingStatus,machine:null};
 f.refreshFleets(cx,readFleetStatus,true);await tick();
-const waiting=paint();assert.equal(words(find(waiting,'git-task-empty')).join(''),'Loading');
+const waiting=paint();assert.equal(words(find(waiting,'git-task-empty')).join(''),'Refreshing…');
 assert.equal(p.aggregate.entries.size,0);assert.equal(r.pluginPullContext('coordinator'),null);
 pendingStatus.release();await drain();emptyFrame(await render());
 // Scope ownership changes are distinct even when the native space survives.

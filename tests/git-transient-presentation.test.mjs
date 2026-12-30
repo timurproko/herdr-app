@@ -13,7 +13,7 @@ for(const warm of [false,true])for(const stderr of [incident,'HTTP 502 Bad Gatew
  p.loadPulls('open',cx,true);await tick();
  assert.equal(p.pulls.open,rows);assert.equal(p.counts,counts);assert.equal(p.pages.open,paging);assert.equal(p.pullError,null);
  const tree=h.render(()=>p.renderPulls(t)),text=words(tree).join(' ');assert.doesNotMatch(text,/Something went wrong|D878|502|rate limit/);
- if(warm)assert.ok(find(tree,'active-pull'));else assert.match(text,/Loading/);
+ if(warm)assert.ok(find(tree,'active-pull'));else assert.match(text,/Refreshing…/);
  const timer=timers.find(timer=>timer.at===p.readWake.due);assert.ok(timer);failed=false;clock=timer.at;timer.fn(cx);await tick();assert.equal(p.pullError,null);assert.deepEqual([...p.pulls.open],[]);assert.equal(calls,2);
 }
 // Exact coordinator path: a cold failed first read stays Loading, a warm one

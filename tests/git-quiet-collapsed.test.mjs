@@ -186,7 +186,7 @@ for(const linked of [false,true])for(const view of ['open','closed']) {
   assert.notEqual(p.pulls[view],null,'Saved folds do not block the cold first page');
   assert.ok(calls.some(c=>c.query.includes('pullRequests(')),'Bootstrap reads a real page before saved folds gate refresh');
   assert.equal(Boolean(find(tree,'active-pull')),view==='open','Cold bootstrap also resolves a branch-only pin from its first page');
-  assert.doesNotMatch(words(find(tree,'git-empty')).join(''),/Loading/,'Settled bootstrap cannot leave idle Loading');
+  assert.doesNotMatch(words(find(tree,'git-empty')).join(''),/Loading|Refreshing…/,'Settled bootstrap cannot leave idle Loading');
   if(view==='closed')assert.equal(words(find(tree,'git-empty')).join(''),'No closed pull requests');
   if(view==='open')assert.ok(find(tree,'task-repo-header-owner/repo'),'Bootstrap establishes a real last-known header');
   assert.ok(find(tree,'git-disclosure'));

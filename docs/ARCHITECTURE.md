@@ -282,11 +282,11 @@ failure remains evidence, not action permission. Reasons are allowlisted; numeri
 exit/timeout facts and bounded native owner/space references are allowed, never raw
 process errors, task inventories, home paths, transcripts or credentials. Generic
 presentation context carries only the relevant sanitized verification fact; Git
-uses the cold panel Loading message's tooltip without importing Crew code.
+uses the cold panel `Refreshing…` message's tooltip without importing Crew code.
 Warm header bulbs/tooltips are removed. A generic presentation-only `loading`
 boolean reports an unexpired current-generation read for the exact parent/owner;
 it grants no action authority and distinguishes pending verification from a dormant
-retry. Git uses that work evidence for its single under-header moving line. Empty verification adds no special header text. A uniquely
+retry. Git uses that work evidence for its warm under-header glow. Empty verification adds no special header text. A uniquely
 routed cold coordinator hint can route Loading even before a failure, with empty links, not a pair,
 verified home or GitHub/worker authority.
 
@@ -328,8 +328,8 @@ leases are not fresh verification. Space-only block ordering uses the displayed
 remembered link, revalidating exact captured pair identity and native acknowledgements
 at commit. This exception reorders spaces only; it never permits terminal/tab moves,
 worker navigation, messages or cross-space colour writes from remembered identity. Git requests presentation context
-only to retain already-loaded same-home rows/counts/folds with the under-header moving line during pending work, or
-standard Loading text/pulsing dot with no moving line, repository header/count, extra header label or restored inventory on cold start.
+only to retain already-loaded same-home rows/counts/folds with the under-header glow during pending work, or
+show `Refreshing…` with that glow and no repository header/count, extra header label or restored inventory on cold start.
 There is no cross-toggle identity/inventory cache. Off or a scope change clears
 the aggregate's entries; on shows Loading until fresh verification and facts arrive.
 Same-context outages retain presentation only, never fresh action permission or Stale text.
@@ -344,7 +344,7 @@ changes cannot inherit those rows. Git additionally matches the successfully
 verified live-task membership, independently of the pair/adoption fingerprint: a
 Core-first worker exit cannot silently remove its PR before Crew publishes a
 completed record. A working/finished mismatch remains unverified rather than renewing
-action freshness, while existing same-home rows remain unverified with the moving line only while reconciliation is pending.
+action freshness, while existing same-home rows remain unverified with the breathing line only while reconciliation is pending.
 
 Spaces accepts multiple verified same-machine children per coordinator through the
 existing registry contribution. Crew placement v1 validates `crew.space.version=1`,
@@ -573,11 +573,11 @@ when folded, without refreshing siblings or group counts. One shared projection 
 or an applicable `readNotice` before applying folds. Header eligibility separately
 requires selected-tab PRs: notice-only sections have neither count nor chevron,
 ignore saved folds and never acquire synthetic continuation headers. Unknown-state queued,
-in-flight and quiet-deferred first reads share one cold panel bulb/Loading directly
+in-flight and quiet-deferred first reads share one muted `Refreshing…` row directly
 below Open/Closed, above the scroller; cold partial successes remain staged and
 create no unknown-only headers. Published same-home return/background lists stay
-mounted without body Loading; the single native moving line below the Git header
-covers active updates and stops on completion or failure. Quiet warm cooldowns are not active
+mounted without body progress text; the single native glow below the Git header
+covers first loads and active updates and stops on completion or failure. Quiet warm cooldowns are not active
 requests. Bounded pure published snapshots are distinct from collected facts, so
 leaving an unfinished cold load cannot turn partial successes into a warm list. An applicable actionable failure retains its notice, without its section header or fold suppression while cold Loading is shown; confirmed
 missing and known ineligible history do not leave Loading behind. Empty settled sections have no header,
@@ -787,11 +787,18 @@ native exec options. Per-alias qualification and owners' incomplete/retired-work
 guards remain independent. Automatic reads never inherit an expired or completed
 manual scope; no new polling or persisted permission exists.
 
-Git's loading line is a stationary full-width 1px accent glow with a native
+`src/ui/panel-kit.js` uses the Git empty row for both `Refreshing…` and settled
+messages. The label keeps the same 8px inset, muted ink, line box and 28px row;
+there is no dot or spinner. `src/ui/loading-line.js` drives the same header glow
+for ordinary and coordinator Git, including pending association and verification,
+and for Files while its sidebar shows that row. Headerless file viewers use only
+the text. Settings uses its separate status component.
+
+The shared line is a stationary full-width 1px accent glow with a native
 0–0.65 opacity pulse over 2400ms ease-in-out. Two mirrored native two-stop horizontal
 path gradients fade from transparent ends to the full accent at the centre; their
-paint values follow the live accent and require no width measurement. The cold dot retains 0.25–0.65;
-reduced motion is static 0.35 without entrance/exit animation. A separate 140ms
+paint values follow the live accent and require no width measurement.
+Reduced motion is static 0.35 without entrance/exit animation. A separate 140ms
 native opacity envelope first hides without a transition, then arms at zero,
 then reveals, following StatusReveal's native-default guard. The reveal callback
 is queued only after constructing the armed opacity-zero tree, never just after

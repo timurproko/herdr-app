@@ -40,7 +40,7 @@ const {panel}=h;panel.context='tasks:home';panel.shown=()=>shown;panel.aggregate
 panel.notices={sync(){},presentation(){}};panel.enrollmentPicker={render(){},stop(){}};panel.syncChecksFallback=()=>{};
 aggregate.entries.set('owner/loading#1',entry('owner/loading',1));
 const render=()=>{const tree=h.render(()=>panel.renderAggregate(cx,t));assertTaskSections(tree,panel);return tree;};
-let tree=render();assert.equal(words(find(tree,'git-task-empty')).join(' '),'Loading');assert.equal(find(tree,'task-repo-header-owner/loading'),undefined);
+let tree=render();assert.equal(words(find(tree,'git-task-empty')).join(' '),'Refreshing…');assert.equal(find(tree,'task-repo-header-owner/loading'),undefined);
 for(const state of ['open','closed'])assert.equal(find(tree,`git-view-${state}`).attrs.accessibility_label[0],state==='open'?'Open':'Closed');
 const headerId='task-repo-header-owner/loading',listId=panel.selectedTaskWindow.key;
 panel.foldedRepositories.add('owner/loading');tree=render();assert.equal(find(tree,headerId),undefined);assert.ok(find(tree,'git-task-waiting'));assert.equal(find(tree,'task-loading-owner/loading'),undefined);
@@ -86,7 +86,7 @@ tree=allVisible();assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'
 assert.ok(find(tree,'task-repo-header-timurproko/crew'),'Healthy siblings publish when the remaining first read is rate-deferred');
 assert.equal(find(tree,'task-repo-header-timurproko/myworkflows'),undefined,'Closed-only repository has no Open header');assert.equal(aggregate.presentationRows('open').length,2);
 assert.equal(aggregate.rows('open').length,2);assert.equal(aggregate.rows('closed').length,5);
-assert.deepEqual({...aggregate.counts()},{open:null,closed:null});assert.match(words(tree).join(' '),/GitHub rate limit exceeded/);assert.doesNotMatch(words(tree).join(' '),/Loading|No open pull requests|Stale/);
+assert.deepEqual({...aggregate.counts()},{open:null,closed:null});assert.match(words(tree).join(' '),/GitHub rate limit exceeded/);assert.doesNotMatch(words(tree).join(' '),/Loading|Refreshing…|No open pull requests|Stale/);
 for(const tab of ['open','closed'])assert.equal(find(tree,`git-view-${tab}-count`),undefined,'Cold tabs stay label-only');
 panel.view='closed';tree=allVisible();assert.equal(find(tree,'git-task-empty'),undefined);assert.equal(find(tree,'task-repo-header-timurproko/herdr-app'),undefined);assert.equal(aggregate.presentationRows('closed').length,5);assert.ok(find(tree,'task-repo-header-timurproko/myworkflows'));assert.match(words(tree).join(' '),/rate limit/);
 panel.view='open';tree=allVisible();const selectedWindow=panel.selectedTaskWindow,readsBefore=calls.length;

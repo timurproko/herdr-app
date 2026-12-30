@@ -81,7 +81,7 @@ for(const failure of ['exit','timeout','reject','hung']) {
  h.cx.timer={after:(ms,fn)=>{const timer={ms,fn,cancel(){this.cancelled=true;}};timers.push(timer);return timer;}};
  p.agentPull=1;paint(h);Object.assign(h.place,{terminal:'unknown',app:'claude-code'});p.syncAgent(h.cx);await tick();assert.equal(p.associationPending(),true);
  const stale=reads[0];if(failure==='hung')timers.find(timer=>timer.ms===15000).fn(h.cx);else if(failure==='reject')stale.reject(Error('offline'));else stale.resolve({code:failure==='exit'?1:0,timed_out:failure==='timeout',stdout:''});await tick();
- assert.equal(p.associationPending(),true);const failed=paint(h);assert.ok(find(failed.tree,'pr-1'));assert.equal(find(failed.tree,'git-read-error'),undefined);assert.doesNotMatch(words(failed.tree).join(' '),/Loading/);
+ assert.equal(p.associationPending(),true);const failed=paint(h);assert.ok(find(failed.tree,'pr-1'));assert.equal(find(failed.tree,'git-read-error'),undefined);assert.doesNotMatch(words(failed.tree).join(' '),/Loading|Refreshing…/);
  p.syncAgent(h.cx);await tick();assert.equal(reads.length,1,'Failure cooldown prevents read-per-render');
  clock+=60001;p.syncAgent(h.cx,true);await tick();reads[1].resolve(footer(2));await tick();assert.equal(p.agentPull,2);assert.equal(p.associationError(),null);
  if(failure==='hung'){stale.resolve(footer(1));await tick();assert.equal(p.agentPull,2,'Timed-out reply cannot repin after recovery');}

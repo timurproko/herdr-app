@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, WORKING_STATUS, spinner, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
 export { tag } from './ui.js';
 
 // Usage and sidebar add actions share the same quiet row, not card styling.
@@ -33,26 +33,13 @@ export function hintTable(t, rows) {
 // A panel header's icon button: ui.js's iconButton, inert until the header is hovered.
 export const headerTool = (t, { id, icon, label, enabled = true, onClick }) => iconButton(t, { id, icon, label, enabled, onClick: (_e, cx) => onClick(cx) });
 
-// What a panel shows instead of its content: the working bulb with "Loading" while it
-// reads, otherwise a short muted line ("No open pull requests", an error). The bulb already
-// says it's busy, so the word has no "…" (like the plugins' "Checking").
-// A message sits exactly where the panel's first row does, so swapping it for content
-// (Loading… → the first file or PR) moves nothing: the row's 8px side inset and a box of
-// the row's height with the text centred. `rowInset` grows that box by the same amount
-// above and below, for rows whose first line sits lower than a plain list row's (the Git
-// panel's PR rows: a 20px title line 6px down = a 28px row plus 2px).
-export function panelMessage(t, id, { text, loading = false, rowInset = 0, animated = true, indicator = null,
-  leading = [], fontSize = U.meta, lineHeight = `${U.font * 1.5}px` } = {}) {
-  const line = el => el.px(8).py(rowInset).min_h(U.row + 2 * rowInset).items_center();
-  // Prefix widths describe the content row's icon/disclosure slots, not the
-  // loading dot. The dot starts at that row's text anchor; the label follows
-  // with Plugins Checking's gap, retaining the replacement line box/row height.
-  if (loading) return line(h_flex().id(id)).w_full().flex_none().gap(WORKING_STATUS.gap)
-    .pl(8 + leading.reduce((sum, width) => sum + width + U.gap, 0))
-    .child(indicator ?? (animated ? spinner(t.working) : div().size(U.statusSize).flex_none().rounded_full().bg(t.working)))
-    .child(div().id(`${id}-text`).flex_1().min_w(0).text_size(fontSize).line_height(lineHeight).text_color(t.working)
-      .child((text ?? 'Loading').replace(/\s*(?:…|\.{3})$/u, '')));
-  return line(h_flex().id(id)).text_size(U.meta).text_color(t.dim).child(text);
+// Progress belongs under the header. Only the copy changes when the pending
+// row settles empty. Wrapping adds height below the first line's anchor.
+export function panelMessage(t, id, { text, loading = false, error = false, rowInset = 0 } = {}) {
+  const lineHeight = U.font * 1.5;
+  return div().id(id).flex_none().w_full().px(8).py((U.control - lineHeight) / 2 + rowInset).min_h(U.control + 2 * rowInset)
+    .text_size(U.meta).line_height(`${lineHeight}px`).text_color(error ? t.ansi1 : t.dim)
+    .child(div().id(`${id}-text`).min_w(0).whitespace_normal().child(loading ? 'Refreshing…' : text));
 }
 
 // A right-click menu: `items: [{ id, label, icon, separator? }]` (separator: a line above).

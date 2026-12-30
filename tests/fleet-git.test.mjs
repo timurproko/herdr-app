@@ -32,10 +32,9 @@ const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>{st
 const text=n=>typeof n==='string'?n:(n?.kids??[]).map(text).join(' ');
 const assertLoading=tree=>{
  const row=find(tree,'git-task-empty'),label=find(row,'git-task-empty-text');
- assert.ok(label,'Use the actual shared Loading label');assert.equal(text(label).trim(),'Loading');
- assert.equal(text(row).trim(),'Loading','Traversal whitespace does not encode the status-dot position');
- assert.equal(row.kids.length,2);assert.equal(row.kids[1],label,'Loading text follows the activity dot');
- const dot=row.kids[0];assert.ok(dot.attrs.rounded_full,'The leading child is the real status dot');assert.equal(row.attrs.gap[0],4);
+ assert.ok(label);assert.equal(text(label).trim(),'Refreshing…');
+ assert.equal(row.kids.length,1);assert.equal(row.kids[0],label,'No activity dot in the list');
+ assert.ok(find(tree,'git-loading-track'),'Pending verification uses the shared header glow');
 };
 let websocket;
 const modules={
@@ -90,7 +89,7 @@ for(const outcome of ['slow','failed']) {
  state['custom.spaces.preferences'].connectFleetToCoordinator=false;f.invalidateFleet();tree=panel.render(cx);await drain();tree=panel.render(cx);
  assert.match(text(tree),/Not a git repository/);assert.equal(panel.aggregate.entries.size,0);
  state['custom.spaces.preferences'].connectFleetToCoordinator=true;f.invalidateFleet();holdStatus=outcome==='slow';failStatus=outcome==='failed';
- const retainedFrame=()=>{tree=panel.render(cx);assert.doesNotMatch(text(tree),/Not a git repository|Waiting for fleet verification|Verifying|Stale/);assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');assert.equal(panel.aggregate.entries.size,0);assert.deepEqual(JSON.parse(JSON.stringify(panel.aggregate.counts())),{open:null,closed:null});assert.equal(find(tree,'git-view-open-count'),undefined);assert.equal(find(tree,'git-view-open').attrs.accessibility_label[0],'Open');assert.equal(r.pluginPullContext('coordinator'),null);assert.equal(find(tree,'pr-agent-example/a#12'),undefined);};
+ const retainedFrame=()=>{tree=panel.render(cx);assert.doesNotMatch(text(tree),/Not a git repository|Waiting for fleet verification|Verifying|Stale/);assertLoading(tree);assert.equal(panel.aggregate.entries.size,0);assert.deepEqual(JSON.parse(JSON.stringify(panel.aggregate.counts())),{open:null,closed:null});assert.equal(find(tree,'git-view-open-count'),undefined);assert.equal(find(tree,'git-view-open').attrs.accessibility_label[0],'Open');assert.equal(r.pluginPullContext('coordinator'),null);assert.equal(find(tree,'pr-agent-example/a#12'),undefined);};
  retainedFrame();for(let i=0;i<30;i++)await Promise.resolve();retainedFrame();
  const navigations=focus.length;robot.attrs.on_click[0]({},cx);assert.equal(focus.length,navigations);assert.equal(calls.length,reads,'Pending verification grants no GitHub IO');
  if(holdStatus){holdStatus=false;releaseStatus();await drain();}else {await drain();retainedFrame();failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();}
@@ -104,7 +103,7 @@ state['custom.spaces.preferences'].connectFleetToCoordinator=false;f.invalidateF
 state['custom.spaces.preferences'].connectFleetToCoordinator=true;f.invalidateFleet();
 status.owner.live=true;status.tasks[0].pr=status.tasks[2].pr=url('fresh');holdStatus=true;
 tree=panel.render(cx);for(let i=0;i<30;i++)await Promise.resolve();tree=panel.render(cx);
-assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');assert.equal(panel.aggregate.entries.size,0);assert.equal(find(tree,'git-task-stale'),undefined);assert.equal(find(tree,'pr-example/a#12'),undefined);assert.doesNotMatch(text(tree),/Not a git repository/);
+assertLoading(tree);assert.equal(panel.aggregate.entries.size,0);assert.equal(find(tree,'git-task-stale'),undefined);assert.equal(find(tree,'pr-example/a#12'),undefined);assert.doesNotMatch(text(tree),/Not a git repository/);
 holdStatus=false;releaseStatus();await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
 assert.ok(find(tree,'pr-example/fresh#12'));assert.equal(find(tree,'pr-example/a#12'),undefined,'Completed negative cannot be undone by resurrecting the previous inventory');
 status.tasks[0].pr=status.tasks[2].pr=url('a');f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
@@ -114,13 +113,13 @@ status.owner.live=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true)
 list[0].address=all[0].terminal=status.owner.terminal='t-new';status.owner.live=true;holdStatus=true;
 tree=panel.render(cx);lifecycle.pluginEvent('spaces.refresh',{cx});for(let i=0;i<30;i++)await Promise.resolve();tree=panel.render(cx);
 assert.equal(state['custom.fleet.reads'].local.subject.owner,'t-new');assert.equal(state['custom.fleet.reads'].local.phase,'transport');
-assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');assert.doesNotMatch(text(tree),/Not a git repository|Stale/);assert.equal(panel.aggregate.entries.size,0);assert.equal(r.pluginPullContext('coordinator'),null);
+assertLoading(tree);assert.doesNotMatch(text(tree),/Not a git repository|Stale/);assert.equal(panel.aggregate.entries.size,0);assert.equal(r.pluginPullContext('coordinator'),null);
 holdStatus=false;releaseStatus();await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);assert.ok(find(tree,'pr-example/a#12'));assert.equal(r.pluginPullContext('coordinator').owner,'t-new');
 list[0].address=all[0].terminal=status.owner.terminal='t1';f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
 // The same identity guard applies to retained shared display, not only the
 // off/on cache. A warm owner move cannot keep the old inventory while failing.
 failStatus=true;const warmPane=all[0].pane;all[0].pane='warm-owner-moved';tree=panel.render(cx);
-assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');await drain();
+assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);assertLoading(tree);await drain();
 all[0].pane=warmPane;failStatus=false;f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
 // Remembered spaces can outlive their live owner facts or contain a new owner.
 // Keep the rows, but switch to an empty Loading scope rather than folder Git or
@@ -137,7 +136,7 @@ for(const missingOwner of [true,false]) {
  assert.equal(r.pluginPullContext('coordinator'),null,'Remembered identity grants no operational authority');
  assert.notEqual(waitingContext.scope,oldScope,'The old inventory cannot be retained under a different or absent native owner');
  assert.equal(waitingContext.links.length,0);
- assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');assert.equal(panel.aggregate.entries.size,0);
+ assertLoading(tree);assert.equal(panel.aggregate.entries.size,0);
  assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);assert.doesNotMatch(text(tree),/Not a git repository/);
  robot.attrs.on_click[0]({},cx);assert.equal(focus.length,navigations);await drain();assert.equal(calls.length,reads,'Waiting owner facts start no GitHub reads');
  if(missingOwner){list.unshift(oldOwner);all.unshift(oldPane);}else {list[0]=oldOwner;all[0]=oldPane;}
@@ -154,7 +153,7 @@ status.owner.live=true;list[0].labels['custom.crew.home']='1';failStatus=false;f
 state['custom.spaces.preferences'].connectFleetToCoordinator=false;f.invalidateFleet();panel.render(cx);await drain();
 state['custom.spaces.preferences'].connectFleetToCoordinator=true;f.invalidateFleet();holdStatus=true;panel.render(cx);for(let i=0;i<30;i++)await Promise.resolve();
 const originalPane=all[0].pane;all[0].pane='replacement-owner-pane';tree=panel.render(cx);
-assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);assert.equal(text(find(tree,'git-task-empty')).trim(),'Loading');assert.equal(r.pluginPullContext('coordinator'),null);
+assert.equal(find(tree,'pr-example/a#12'),undefined);assert.equal(find(tree,'git-task-stale'),undefined);assertLoading(tree);assert.equal(r.pluginPullContext('coordinator'),null);
 holdStatus=false;releaseStatus();await drain();all[0].pane=originalPane;tree=panel.render(cx);assert.equal(find(tree,'pr-example/a#12'),undefined,'Restoring native membership alone is not fresh status evidence');
 f.refreshFleets(cx,async()=>JSON.stringify(status),true);await drain();tree=panel.render(cx);await drain();tree=panel.render(cx);
 // A coherent negative result ends presentation; a role hint must not override it.

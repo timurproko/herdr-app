@@ -24,9 +24,8 @@ assert.equal(context.shortcutHint('ctrl+shift+n','create a space'),'Press ctrl-s
 assert.equal(context.shortcutHint('ctrl-N','create a space'),'Press ctrl-shift-n to create a space');
 assert.equal(context.shortcutHint(null,'create a space'),null);assert.equal(context.shortcutHint('','create a space'),null);
 for(const file of ['features/picker/main.js','features/worktree/main.js','features/agents/main.js','features/settings/main.js','features/settings/plugins-ui.js','features/settings/folder-browser.js','features/settings/terminals-ui.js','features/new-menu/shell-switch.js','plugins/usage/mod/main.js','features/spaces/main.js','shared/content-empty.js'])assert.match(fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8'),/emptyState\(t/,file+' reuses the shared component');
-for(const file of ['plugins/files/mod/main.js','plugins/git/mod/main.js']){const source=file==='plugins/git/mod/main.js'?gitViewSource():fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');assert.doesNotMatch(source,/emptyState\(t/,'Right sidebar status never gains the centered search illustration');if(file.startsWith('plugins/files/'))assert.match(source,/panelMessage\(t/,'Files retains panel-kit text and loading bulb');}
-// Git uses header-position feedback with the shared Checking dot and a separate
-// stationary warm breathing line. Exercise its actual builders.
+for(const file of ['plugins/files/mod/main.js','plugins/git/mod/main.js']){const source=file==='plugins/git/mod/main.js'?gitViewSource():fs.readFileSync(new URL('../src/'+file,import.meta.url),'utf8');assert.doesNotMatch(source,/emptyState\(t/,'Right sidebar status never gains the centered search illustration');if(file.startsWith('plugins/files/'))assert.match(source,/panelMessage\(t/,'Files retains panel-kit text');}
+// Git's body text is static. Only the separate header line pulses.
 const h=await rowHarness();
 for(const zoom of [1,1.3])for(const error of [false,true]){
  const message=h.panel.bodyMessage(t,'feedback','Repository status',{error});
@@ -34,13 +33,10 @@ for(const zoom of [1,1.3])for(const error of [false,true]){
  assert.equal(message.attrs.px[0],8);assert.equal(message.attrs.text_color[0],error?t.ansi1:t.dim);assert.equal(nodes(message).some(n=>n.attrs.asset),false);
 }
 const loading=h.panel.loadingMessage(t,'loading'),line=h.panel.loadingLine(t);
-assert.equal(words(loading).join(' '),'Loading');assert.equal(nodes(loading).some(n=>n.attrs.asset),false,'Cold Git loading uses a dot, not a bulb/spinner');
-const dot=nodes(loading).find(n=>n.attrs.rounded_full&&n.attrs.size?.[0]===h.U.statusSize);
-assert.ok(dot,'Loading retains its real status dot');
-assert.equal(loading.kids[0],dot,'The real status dot leads the label');
-assert.equal(loading.kids[1].attrs.id[0],'loading-text');assert.equal(loading.kids.length,2,'No trailing wrapper remains');
-assert.equal(loading.attrs.gap[0],4,'Plugins Checking gap');
-assert.equal(dot.attrs.loop[0],'opacity');assert.equal(line.attrs.h[0],1);assert.equal(line.attrs.left[0],0);assert.equal(line.attrs.right[0],0);assert.equal(line.kids[0].attrs.loop[1].period,2400,'Warm line keeps its own cadence');assert.equal(dot.attrs.loop[1].period,1100,'Cold dot matches Plugins Checking');assert.equal(line.kids[0].attrs.loop[1].to,0);assert.equal(dot.attrs.loop[1].from,0.25);assert.equal(dot.attrs.loop[1].to,1);
+assert.equal(words(loading).join(' '),'Refreshing…');
+assert.equal(nodes(loading).some(n=>n.attrs.asset||n.attrs.rounded_full||n.attrs.loop||n.attrs.spin),false);
+assert.equal(loading.attrs.text_color[0],t.dim);assert.equal(loading.kids.length,1);
+assert.equal(line.attrs.h[0],1);assert.equal(line.attrs.left[0],0);assert.equal(line.attrs.right[0],0);assert.equal(line.kids[0].attrs.loop[1].period,2400);assert.equal(line.kids[0].attrs.loop[1].to,0);
 {const view=context.emptyState(theme,{title:'Loading…',icon:'refresh.svg',loading:true}),[icon]=view.kids;assert.equal(icon.style.size[0],20,'The loading glyph looks the size of the search glyph');assert.equal(icon.style.m[0],2,'It keeps the 24px footprint');
  {const roomy=context.emptyState(theme,{title:'Loading…',icon:'refresh.svg',loading:true,size:'roomy'}).kids[0];assert.equal(roomy.style.size[0]+2*roomy.style.m[0],32,'Roomy loading keeps its 32px footprint');}assert.equal(icon.style.spin[0],1000,'It turns while loading');
  assert.equal(context.emptyState(theme,{title:'x'}).kids[0].style.spin,undefined,'Ordinary empty states never spin');}

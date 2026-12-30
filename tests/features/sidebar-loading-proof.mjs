@@ -42,10 +42,10 @@ export default class Fixture extends Files{init(p,cx){this.entries=new Map();thi
   const prefix=name==='custom-files'?'files':'git',file=path.join(mod(name),'panel-kit.js');
   fs.writeFileSync(file,`import {setShared as __anchor} from './host.js';\n`+fs.readFileSync(file,'utf8'));
   observe(name,'panel-kit.js','div().id(`${id}-text`)',`fixture.${prefix}-label`);
-  observe(name,'panel-kit.js','h_flex().id(id)',`fixture.${prefix}-loading-row`);
-  anchorImport(name);observe(name,'ui.js','.rounded_full().bg(color)',`fixture.${prefix}-dot`);
+  observe(name,'panel-kit.js',baseline?'h_flex().id(id)':'div().id(id).flex_none().w_full().px(8)',`fixture.${prefix}-loading-row`);
+  if(baseline){anchorImport(name);observe(name,'ui.js','.rounded_full().bg(color)',`fixture.${prefix}-dot`);}
  }
- // Main's old cold indicator bypasses ui.spinner, unlike the new shared path.
+ // The historical Git baseline bypasses ui.spinner.
  if(baseline){
   const file=path.join(mod('custom-changes'),'native-main.js');fs.writeFileSync(file,`import {setShared as __anchor} from './host.js';\n`+fs.readFileSync(file,'utf8'));
   observe('custom-changes','native-main.js','const dot=div().size(U.statusSize).flex_none().rounded_full().bg(t.working)','fixture.git-dot');
@@ -74,15 +74,17 @@ export async function measureSidebarProof({phase,home,zoom,baseline,point,sleep,
   const loaded=receipt.sidebar[phase.startsWith('ordinary')?'ordinary-open':'coordinator-open'];
   for(const [name,anchor]of [['git',loaded.gitHeader],['files',loaded.filesName]]){
    boxes[name+'Label']=await read(`fixture.${name}-label`,[anchor.x+20*zoom],[anchor.y+anchor.height/2]);
-   // Baseline dots trail; locate them by their original panel-relative rail.
-   const dotX=baseline?(name==='git'?viewport.width-280*zoom-21*zoom:viewport.width-20*zoom):anchor.x+3*zoom;
-   boxes[name+'Dot']=await read(`fixture.${name}-dot`,[dotX,dotX+3*zoom,dotX-3*zoom],[anchor.y+anchor.height/2]);
-   const label=boxes[name+'Label'],dot=boxes[name+'Dot'];
-   boxes[name+'Row']=nativeRow(`fixture.${name}-loading-row`);
-   if(!baseline||name==='git')for(const axis of ['y','height'])assert.ok(Math.abs(label[axis]-anchor[axis])<0.6,`${name} label ${axis}`);
-   assert.ok(Math.abs(boxes[name+'Row'].height-loaded[name+'Row'].height)<0.6,`${name} replacement row height`);
-   if(!baseline){assert.ok(Math.abs(dot.x-anchor.x)<0.6,`${name} dot anchor`);assert.ok(Math.abs(label.x-dot.x-dot.width-4*zoom)<0.6,`${name} Checking gap`);
-    assert.ok(Math.abs(dot.y+dot.height/2-label.y-label.height/2)<0.6,`${name} dot vertical centre`);} 
+   const label=boxes[name+'Label'],row=boxes[name+'Row']=nativeRow(`fixture.${name}-loading-row`);
+   if(name==='git')for(const axis of ['y','height'])assert.ok(Math.abs(label[axis]-anchor[axis])<0.6,`${name} label ${axis}`);
+   assert.ok(Math.abs(row.height-loaded[name+'Row'].height)<0.6,`${name} replacement row height`);
+   if(baseline){
+    const dotX=name==='git'?viewport.width-280*zoom-21*zoom:viewport.width-20*zoom;
+    boxes[name+'Dot']=await read(`fixture.${name}-dot`,[dotX,dotX+3*zoom,dotX-3*zoom],[anchor.y+anchor.height/2]);
+   }else{
+    const expected=name==='git'?anchor.x:loaded.filesRow.x+8*zoom;
+    assert.ok(Math.abs(label.x-expected)<0.6,`${name} muted message starts at the empty row inset`);
+    assert.ok(Math.abs(label.y+label.height/2-row.y-row.height/2)<0.6,`${name} message is vertically centred`);
+   }
   }
  }
  // Checking sits beneath the reference heading (21px line + 12px margin).
@@ -92,8 +94,6 @@ export async function measureSidebarProof({phase,home,zoom,baseline,point,sleep,
  // not that containing box, to the sidebar's unpadded text box.
  boxes.checkingContent={...boxes.checkingLabel,x:boxes.checkingLabel.x+boxes.checkingLabel.contentInset,
   width:boxes.checkingLabel.width-boxes.checkingLabel.contentInset};
- if(cold&&!baseline)for(const name of ['git','files']){
-  assert.ok(Math.abs(boxes[name+'Dot'].width-boxes.checkingDot.width)<0.6,`${name} Checking diameter`);
-  assert.ok(Math.abs((boxes[name+'Label'].x-boxes[name+'Dot'].x-boxes[name+'Dot'].width)-(boxes.checkingContent.x-boxes.checkingDot.x-boxes.checkingDot.width))<0.6,`${name} Checking gap parity`);
- }
+ assert.ok(Math.abs(boxes.checkingDot.width-7*zoom)<0.6,'Settings Checking keeps its dot');
+ assert.ok(Math.abs(boxes.checkingContent.x-boxes.checkingDot.x-boxes.checkingDot.width-4*zoom)<0.6,'Settings Checking gap');
 }

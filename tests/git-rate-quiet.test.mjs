@@ -89,11 +89,10 @@ for(const initial of [true,false]) {
  const tree=panel.renderPulls({}),text=words(tree).join(' ');
  assert.ok(!/rate limit|Could not read|No open/.test(text));
  if(initial){
-  assert.match(text,/Loading/);
+  assert.match(text,/Refreshing…/);
   const row=find(tree,'git-empty'),label=find(row,'git-empty-text');
-  assert.equal(words(label).join(' '),'Loading','Cold refusal uses the real shared default label');
-  assert.equal(row.kids[1],label,'Working feedback precedes the label');
-  assert.ok(row.kids[0].attrs.rounded_full,'The real leading status dot remains present');assert.equal(row.kids.length,2);
+  assert.equal(words(label).join(' '),'Refreshing…','Cold refusal uses the real shared default label');
+  assert.equal(row.kids[0],label);assert.equal(row.kids.length,1,'No progress indicator in the list');
  }else assert.deepEqual(panel.counts,{open:5,closed:30});
  assert.ok(panel.readWake,'Cold refusal retains retry demand without known rows');
 }
