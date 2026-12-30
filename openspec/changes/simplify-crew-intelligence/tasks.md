@@ -70,7 +70,7 @@
 
 ## 18. Match compact select styling
 
-- [ ] 18.1 Use the worker Effort compact select variant for Model, Account and Effort. Compare trigger attributes and above-field labels in windowless tests.
+- [x] 18.1 Use the worker Effort compact select variant for Model, Account and Effort. Compare trigger attributes and above-field labels in windowless tests.
 
 ## 19. Rename the worker section
 

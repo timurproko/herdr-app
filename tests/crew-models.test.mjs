@@ -82,9 +82,15 @@ function checkHeading(tree){
   assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
   assert.deepEqual(words(find(row,'model-2-0-effort')),['High']);
   assert.ok(words(tree).includes('Coordinator'));
-  const primary=tree.kids[1].kids[1].kids[0];
-  assert.deepEqual(words(primary.kids[0]),['Model']);
-  assert.equal(find(primary,'model-primary').attrs.accessibility_label[0],'Model');
+  const fields=tree.kids[1].kids.slice(1,view.modelPage.narrow?3:2).flatMap(line=>line.kids);
+  const reference=find(row,'model-2-0-effort');
+  for(const [i,id] of ['model-primary','model-login','model-reason'].entries()){
+    const label=['Model','Account','Effort'][i], trigger=find(fields[i].kids[1],id);
+    assert.deepEqual(words(fields[i].kids[0]),[label]);
+    assert.equal(trigger.attrs.accessibility_label[0],label);
+    for(const attr of ['h','px','gap','text_size'])assert.deepEqual(trigger.attrs[attr],reference.attrs[attr]);
+    assert.deepEqual(trigger.kids.at(-1).attrs.size,reference.kids.at(-1).attrs.size);
+  }
   assert.ok(words(tree.kids[2]).includes('Worker models'));
   for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
   assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));
