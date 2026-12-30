@@ -107,19 +107,34 @@ const claude=accountRef=>({harness:'claude',model:'opus',accountRef});
 const mixed=[savedBackups[0],claude('auto'),claude('saved'),claude('gone'),savedBackups[1]];
 policy.coordinatorLaunch={preferred:savedBackups[0],backups:mixed,effort:'auto'};
 await p.session.refresh();
-for(const error of [null,'claude-account-required','unknown-account-ref','invalid-change']){
+for(const errors of [[],['claude-account-required'],['claude-account-required','unknown-account-ref'],['invalid-change']]){
   p.session.setLaunch({effort:'high'});
   assert.equal(find(footer(),'models-apply').attrs.disabled[0],false);
-  const start=requests.length;if(error)previewErrors.push(error);
+  const start=requests.length;previewErrors.push(...errors);
   click(footer(),'models-apply');await flush();
   const sent=requests.slice(start), writes=sent.filter(r=>r.verb==='apply');
   assert.deepEqual(sent[0].body.changes[0].value.backups,mixed);
-  if(error==='invalid-change'){
+  if(errors[0]==='invalid-change'){
     assert.equal(writes.length,0);assert.deepEqual(verbs().slice(start),['preview','read']);p.session.discard();
   }else{
     assert.equal(writes.length,1);
-    assert.deepEqual(writes[0].body.changes[0].value.backups,error?[mixed[0],mixed[2],mixed[4]]:mixed);
+    const withoutAuto=[mixed[0],mixed[2],mixed[3],mixed[4]];
+    if(errors.length)assert.deepEqual(sent.filter(r=>r.verb==='preview')[1].body.changes[0].value.backups,withoutAuto);
+    assert.deepEqual(writes[0].body.changes[0].value.backups,[mixed,withoutAuto,[mixed[0],mixed[2],mixed[4]]][errors.length]);
   }
+}
+policy.coordinatorLaunch={preferred:'auto',backups:[claude('auto')],effort:'auto'};
+await p.session.refresh();p.session.setLaunch({effort:'high'});
+previewErrors.push('claude-account-required');from=requests.length;
+click(footer(),'models-apply');await flush();
+assert.ok(words(frame()).includes('Choose a coordinator model.'));
+assert.ok(!verbs().slice(from).includes('apply'));assert.equal(p.session.launch.backups.length,1);
+for(const code of ['invalid-change','unknown-account-ref']){
+  change();previewErrors.push(code);if(code==='unknown-account-ref')previewErrors.push(code);
+  from=requests.length;click(footer(),'models-apply');await flush();
+  assert.match(p.notice,code==='invalid-change'?/could not accept/:/choose a saved account/);
+  assert.ok(!verbs().slice(from).includes('apply'));assert.equal(p.session.launch.backups.length,1);
+  p.session.discard();p.session.setLaunch({effort:'high'});
 }
 policy.coordinatorLaunch=null;
 version='legacy';view.settingsMachine='other';p.switchMachine(cx);await flush();p=view.modelPage;

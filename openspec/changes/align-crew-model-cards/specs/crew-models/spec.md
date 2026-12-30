@@ -102,8 +102,14 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 #### Scenario: Crew rejects an unusable hidden account
 - **WHEN** a person applies a valid launch edit with saved backups
 - **THEN** the original backups are submitted unchanged for preview, including their identities, account bindings and order
-- **AND** only if Crew rejects the preview for unusable accounts, Apply omits only Claude backups with Auto or no longer saved accounts, preserves all others in order and requires a successful corrected preview at the same revision before a single write
+- **AND** on account refusal Apply omits Claude Auto backups first, previews again and preserves signed-out accounts if accepted; only a remaining account refusal permits omitting no-longer-saved Claude accounts
+- **AND** all other backups stay in order and a successful preview at the same revision is required before a single write
 - **AND** an unrelated refusal, uncertain result or changed revision cannot cause a cleanup write or write replay
+
+#### Scenario: Auto with no usable choices
+- **WHEN** a saved Auto launch edit would leave no usable choice after rejected backups are excluded
+- **THEN** no write occurs and the person sees “Choose a coordinator model.” instead of a generic refusal or a reference to the removed list
+- **AND** opening a blocked Auto choice points to Model, not the disabled Account; unrelated worker refusals retain their own messages
 
 #### Scenario: Saved Claude Auto
 - **WHEN** an existing preferred choice or backup has a Claude Auto account
@@ -156,7 +162,7 @@ Worker models SHALL support Normal, Hard, Simple, On demand and existing global 
 #### Scenario: Space and actions in worker rows
 - **WHEN** a populated tier or numbered rule renders at wide or narrow width
 - **THEN** the Model field including × is separated from Account by the same gap as Floor from Effort, including when controls wrap to the next line
-- **AND** the tier or rule title text, Model heading when shown, Model field border and wrapped controls line start at the same left content edge as Coordinator fields; the row number and grip remain visible on the trailing side
+- **AND** the leading header mark, Model heading when shown, Model field border and wrapped controls line start at the same left card inset as Coordinator fields, not at the title text after the mark; the row number and grip remain visible on the trailing side
 - **AND** Model text and Add model use the same horizontal padding as compact Effort; long names truncate without obscuring × or interfering with its separate action
 - **AND** one plain outline Edit model pencil matching Edit rule occupies a narrow aligned column at the far right after Effort, with no other row edit affordance for that dialog
 - **AND** the pencil opens Edit model for applicable account, reasoning effort and quota floor settings, while × removes the row and Effort remains directly adjustable

@@ -425,6 +425,11 @@ replies.plan.revision='other';await flush();assert.match(show().join(' '),/chang
 assert.ok(!find(renderFrame(),'group-2-add')&&!ui.pluginTextChanged(view));
 assert.equal(view.modelPage.session.facts,undefined);close();delete replies.plan.revision;
 const blockedPlan=replies.plan, storedLaunch=policy.coordinatorLaunch;
+policy.coordinatorLaunch={preferred:'auto',backups:[storedLaunch.preferred],effort:'auto'};
+replies.plan={...blockedPlan,candidates:[{...storedLaunch.preferred,status:'skipped',reason:'Pick a Claude account for the coordinator'}]};
+open();await flush();assert.ok(find(render(),'model-login').attrs.disabled[0]);
+assert.ok(show().includes('Choose a coordinator model.'));assert.doesNotMatch(show().join(' '),/Pick a Claude account/);close();
+policy.coordinatorLaunch=storedLaunch;
 replies.plan={...blockedPlan,blocked:null};open();await flush();
 assert.ok(show().includes('No usable choice. Review the coordinator choices.'));close();
 const preferred={harness:'claude',model:'opus',accountRef:'ref1'}, backup={...preferred,accountRef:'ref2'};

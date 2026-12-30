@@ -10,6 +10,7 @@ function cardOrder(value) {
   const saved=Array.isArray(value)?value.filter(key=>cardKeys.includes(key)):[];
   return [...new Set([...saved,...cardKeys])];
 }
+const chooseModel='Choose a coordinator model.';
 const title = s => s==='xhigh'?'Extra high':s?s[0].toUpperCase()+s.slice(1):'Auto';
 
 // Only global defaults enter the draft. Project, role and coordinator overrides
@@ -60,8 +61,8 @@ function project(s) {
       ['Effort', launch?title(launch.effort):'From profile'],
     ],
     warning,
-    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?PICK:p.reason?.replace(/-/g,' ')}`),
-    next:pending||plan.mode==='legacy'||next?null:
+    skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>`${s.choice(p)} · ${p.reason===PICK?(preferred==='auto'?'Account unavailable':PICK):p.reason?.replace(/-/g,' ')}`),
+    next:pending||plan.mode==='legacy'||next?null:preferred==='auto'?chooseModel:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
     workers:'Workers',normal,
     scope,
@@ -114,22 +115,40 @@ export function modelSession(machine, current, send) {
   }
   async function previewLaunch(changes,expect){
     const preview=()=>client.call('preview',[],{changes});
-    try{return await preview();}
-    catch(error){
-      // Only a refused preview can authorize pruning. Never retry a write,
-      // or modify saved data, the draft or worker-only edits here.
-      const launch=changes.find(c=>c.op==='set-coordinator-launch')?.value;
-      if(!error.refused||!launch?.backups?.length||!['claude-account-required','unknown-account-ref'].includes(error.code))throw error;
-      const catalog=await client.call('catalog');
-      if(catalog.revision!==expect)throw failure('stale-revision');
-      const saved=new Set(catalog.accounts.filter(a=>a.availability==='saved').map(a=>a.accountRef));
-      const usable=row=>row.harness!=='claude'||(row.accountRef && row.accountRef!=='auto' && saved.has(row.accountRef));
-      if(!usable(launch.preferred))throw error;
-      const kept=launch.backups.filter(usable);
-      if(kept.length===launch.backups.length)throw error;
-      if(!kept.length&&launch.preferred==='auto')throw error;
-      launch.backups=kept;
-      return preview();
+    const launch=changes.find(c=>c.op==='set-coordinator-launch')?.value;
+    if(!launch)return preview();
+    // Only prune the submission copy after a refused preview. Crew may still
+    // accept a signed-out account, so try removing Auto alone first.
+    let saved;
+    for(;;){
+      try{return await preview();}
+      catch(error){
+        if(!error.refused)throw error;
+        if(!launch.backups?.length){
+          if(changes.length===1&&launch.preferred==='auto'&&error.code==='invalid-change')error.message=chooseModel;
+          throw error;
+        }
+        if(!['claude-account-required','unknown-account-ref'].includes(error.code))throw error;
+        if(!saved){
+          // A combined preview may instead have rejected a worker account.
+          const workers=changes.filter(c=>c.op!=='set-coordinator-launch');
+          if(workers.length){
+            const check=await client.call('preview',[],{changes:workers});
+            if(check.revision!==expect)throw failure('stale-revision');
+            if(!check.policy||typeof check.changed!=='boolean')throw failure('read');
+          }
+          const catalog=await client.call('catalog');
+          if(catalog.revision!==expect)throw failure('stale-revision');
+          saved=new Set(catalog.accounts.filter(a=>a.availability==='saved').map(a=>a.accountRef));
+          if(launch.preferred.harness==='claude'&&!saved.has(launch.preferred.accountRef))throw error;
+        }
+        const automatic=row=>row.harness==='claude'&&(!row.accountRef||row.accountRef==='auto');
+        const remove=launch.backups.some(automatic)?automatic:row=>row.harness==='claude'&&!saved.has(row.accountRef);
+        const kept=launch.backups.filter(row=>!remove(row));
+        if(kept.length===launch.backups.length)throw error;
+        if(!kept.length&&launch.preferred==='auto'){error.message=chooseModel;throw error;}
+        launch.backups=kept;
+      }
     }
   }
   async function publish(){
@@ -156,12 +175,7 @@ export function modelSession(machine, current, send) {
       }
       if(e.code==='stale-revision' || (reloaded && reloaded.revision!==expect))notice='Crew settings changed elsewhere. Reloaded the current settings. Nothing was overwritten.';
       else if(sent&&(!e.refused||e.code==='verify-storage'))notice='Write outcome unknown. Check the reloaded settings before trying again.';
-      else {
-        s.writing=false;
-        const auto=changes.some(c=>c.op==='set-coordinator-launch'&&c.value?.preferred==='auto');
-        return auto&&e.refused&&['invalid-change','unknown-account-ref','claude-account-required'].includes(e.code)
-          ?'Choose a coordinator model.':e.message;
-      }
+      else {s.writing=false;return e.message;}
     } finally {if(!current())s.writing=false;}
     s.reconcile=true;
     try{const facts=await client.load(reloaded);if(current())accept(facts);return notice;}

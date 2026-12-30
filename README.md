@@ -172,8 +172,9 @@ where you can replace or remove them. **Cancel** makes no change.
 The Coordinator picker offers models only. A saved **Profile settings** or
 **Auto** still appears in the field and stays in effect until you change it.
 Auto uses Crew’s saved backups. Intelligence no longer edits them. If Crew
-rejects a launch preview for unusable Claude accounts, Apply omits only backups
-with Auto or missing accounts and previews again before saving. Worker edits
+rejects a launch preview for unusable Claude accounts, Apply previews again
+without Claude Auto backups. It omits missing accounts only if Crew still
+rejects them. If Auto has no usable choices, pick a model. Worker edits
 alone never change the launch. A Claude coordinator needs a saved account. A previously saved account Auto
 stays visible but is skipped until corrected. Workers can still use Auto.
 
