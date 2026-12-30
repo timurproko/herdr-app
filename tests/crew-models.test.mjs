@@ -77,6 +77,9 @@ function checkHeading(tree){
   assert.deepEqual(words(find(row,'model-2-0-floor')),['37%']);
   assert.deepEqual(words(find(row,'model-2-0-effort')),['High']);
   assert.ok(words(tree).includes('Coordinator'));
+  const primary=tree.kids[1].kids[1].kids[0];
+  assert.deepEqual(words(primary.kids[0]),['Model']);
+  assert.equal(find(primary,'model-primary').attrs.accessibility_label[0],'Model');
   assert.ok(words(tree.kids[2]).includes('Worker models'));
   for(const [i,g] of session.content.groups.entries())assert.ok(words(tree.kids[3+i]).includes(g.label));
   assert.ok(find(tree.kids[3+session.content.groups.length],'model-unused'));

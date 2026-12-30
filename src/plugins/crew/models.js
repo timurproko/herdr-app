@@ -63,7 +63,7 @@ function project(s) {
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', fields:[
-      ['Provider, model & agent', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
+      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto · use fallback order':model(preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'From ordered list':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
     ],

@@ -54,7 +54,7 @@
 
 ## 14. Shorten the coordinator field label
 
-- [ ] 14.1 Set the coordinator field label and accessible name to Model and assert both in the rendered fixture.
+- [x] 14.1 Set the coordinator field label and accessible name to Model and assert both in the rendered fixture.
 
 ## 15. Remove Original setup
 
