@@ -2,9 +2,9 @@
 
 ## 1. Coordinator catalog and installed CLI inventory
 
-- [ ] 1.1 Expose machine-scoped installed CLI identities through the existing profile discovery and Settings boundary. Cover hidden, duplicate, unavailable and remote entries, stale results and preservation of legacy role copies in profile fixtures.
-- [ ] 1.2 Read `coordinatorHarnesses` and `coordinatorModels` separately from worker data; retain all variants behind each exact provider/model. Exercise new, missing, empty and malformed fields, older managed claude/a1/pi routes, distinct Copilot and Claude Code IDs, efforts and unchanged worker choices in `tests/crew-models.test.mjs`.
-- [ ] 1.3 Document the two sources of evidence and older managed catalog fallback in `docs/ARCHITECTURE.md`, distinguishing installed CLI discovery from Crew eligibility.
+- [x] 1.1 Expose machine-scoped installed CLI identities through the existing profile discovery and Settings boundary. Cover hidden, duplicate, unavailable and remote entries, stale results and preservation of legacy role copies in profile fixtures.
+- [x] 1.2 Read `coordinatorHarnesses` and `coordinatorModels` separately from worker data; retain all variants behind each exact provider/model. Exercise new, missing, empty and malformed fields, older managed claude/a1/pi routes, distinct Copilot and Claude Code IDs, efforts and unchanged worker choices in `tests/crew-models.test.mjs`.
+- [x] 1.3 Document the two sources of evidence and older managed catalog fallback in `docs/ARCHITECTURE.md`, distinguishing installed CLI discovery from Crew eligibility.
 
 ## 2. Profile editing and publication in Intelligence
 

@@ -166,7 +166,8 @@ Profile SHALL list all installed agent CLIs detected on the selected machine onc
 
 #### Scenario: Separate coordinator and worker catalogs
 - **WHEN** Crew supplies `coordinatorHarnesses` and `coordinatorModels`
-- **THEN** Coordinator uses those fields for eligible model variants, Profile compatibility and supported efforts; worker choices, defaults and Not in use continue using only `harnesses` and `models`
+- **THEN** Coordinator offers every model reported per CLI without additional Herdr filtering, keeping every exact variant for Profile compatibility and supported efforts; worker choices, defaults and Not in use continue using only `harnesses` and `models`
+- **AND** this full coordinator catalog takes precedence over legacy alias suppression; the selectable model is not a promise that Crew will accept the chosen profile on Apply
 - **AND** Copilot's `github-copilot/claude-opus-5.5` and Claude Code's `claude-opus-5-5` remain distinct choices with distinct login rules, never aliases
 
 #### Scenario: Prior managed catalog

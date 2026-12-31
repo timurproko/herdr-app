@@ -125,7 +125,9 @@ function indexCatalog(s) {
   s.accounts=catalog.accounts.filter(a=>a.availability==='saved');
   s.modelNames=s.facts.names;
   s.workerChoices=modelChoices(catalog.models,s.modelNames);
-  s.coordinatorChoices=modelChoices(catalog.models.filter(p=>p.coordinator==='supported'),s.modelNames);
+  const {coordinator}=s.facts;
+  s.coordinatorChoices=modelChoices(coordinator.models,coordinator.names,{allModels:coordinator.separate});
+  s.profiles=s.facts.profiles??[];
 }
 // A first frame is display data only. Keep neither a live session nor any
 // policy, revision, account reference, command payload or edit callback here.
@@ -146,8 +148,13 @@ function remember(machine,d,names){
   displays.set(machine,{heading,workers,fields,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
   if(displays.size>8)displays.delete(displays.keys().next().value);
 }
-export function modelSession(machine, current, send) {
+export function modelSession(machine, current, send, installed) {
   const client=modelClient(machine,current,send);
+  async function load(saved){
+    const [facts,profiles]=await Promise.all([client.load(saved),
+      installed&&current()?installed(machine).catch(()=>null):null]);
+    return {...facts,profiles};
+  }
   function accept(facts){
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
@@ -218,7 +225,7 @@ export function modelSession(machine, current, send) {
       else {s.writing=false;return e.message;}
     } finally {if(!current())s.writing=false;}
     s.reconcile=true;
-    try{const facts=await client.load(reloaded);if(current())accept(facts);return notice;}
+    try{const facts=await load(reloaded);if(current())accept(facts);return notice;}
     catch{throw Error('Settings may have changed. Refresh before editing again.');}
     finally{s.writing=false;}
   }
@@ -250,7 +257,10 @@ export function modelSession(machine, current, send) {
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
     modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, title,
-    efforts(harness){return (s.facts.catalog.harnesses.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);},
+    efforts(harness,coordinator=false){
+      const source=coordinator?s.facts.coordinator:s.facts.catalog;
+      return (source.harnesses?.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);
+    },
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     addModels(gi,choices){
       const group=s.content.groups[gi], list=copy(group.list??blank());
@@ -299,7 +309,7 @@ export function modelSession(machine, current, send) {
       project(s);
     },
     async refresh(){
-      const facts=await client.load();if(!current())return;
+      const facts=await load();if(!current())return;
       if(!s.changes.length||s.reconcile){s.latest=null;accept(facts);return;}
       if(s.facts.saved.revision===facts.saved.revision){s.facts=facts;s.latest=null;}
       else {s.latest=facts;return 'Crew settings changed. Discard or apply to check your draft.';}
@@ -309,5 +319,5 @@ export function modelSession(machine, current, send) {
 }
 
 export const models={section:'intelligence',type:'modelLists',label:'Intelligence',title:'Crew Intelligence',
-  open:modelSession,refresh:'Refresh models',failed:'Could not read Crew settings. Try Refresh.',
+  open:(machine,current,installed)=>modelSession(machine,current,undefined,installed),refresh:'Refresh models',failed:'Could not read Crew settings. Try Refresh.',
   agents:['a1','pi','claude'], accountAgent:'claude'};

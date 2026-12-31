@@ -171,7 +171,7 @@ export function openModelSection(view,cx,section) {
   const plugin=PLUGINS.find(p=>p.id===section.plugin);
   if(plugin?.modelPage?.section!==section.id||!pluginEnabled(plugin))return;
   closePluginTextPage(view);
-  openModels(view,cx,plugin,plugin.modelPage);
+  openModels(view,cx,plugin,plugin.modelPage,profileService?.installed);
 }
 export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; view.modelPage = null; }
 export function pluginTextOpen(view) { return Boolean(openTextDef(view)); }

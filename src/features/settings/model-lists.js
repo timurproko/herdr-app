@@ -8,15 +8,15 @@ import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
-export function openModels(view,cx,plugin,def) {
+export function openModels(view,cx,plugin,def,installed) {
   if (view.pluginClosed || view.section!==def.section || !pluginEnabled(plugin)) return;
   const machine = view.settingsMachine ?? null;
   const current = () => view.modelPage === page && !view.pluginClosed && view.section === def.section &&
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
-  const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
+  const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current,installed),busy:false,start:{},
     scroll:view.settingsPageScroll?.newPage(),
     menuFocus:cx.focus_handle(),pickerFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
-    switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
+    switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def,installed); },
     overlay(t){return editor(t,page);},
     cardSurface(t,surface){
       const {cards,session}=page, keys=session.cardOrder;

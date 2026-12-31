@@ -2093,6 +2093,20 @@ read-only internal shape; this narrower dependency is not covered by `check:host
 and must not acquire write access through the separate tab-move exception.
 No profile startup path writes the core document.
 
+### Coordinator catalog
+
+Intelligence combines two independent reads for the selected machine. Passive
+profile discovery supplies installed executable identities before menu visibility
+and without interpreting role flags or copying profile arguments. Crew's
+`coordinatorHarnesses` and `coordinatorModels` supply the Coordinator catalog,
+efforts and compatibility. The picker offers every reported model, grouping only
+identical provider/model pairs and retaining their CLI variants. A Copilot Claude
+model is not an alias for a Claude Code model. The worker picker and Not in use
+stay on `harnesses` and `models`. Only an older managed catalog missing both
+new fields uses its prior coordinator verdicts. Empty or malformed new data
+cannot turn worker entries into coordinator routes. Installation is not approval
+to save a combination or launch it.
+
 ### Profile roles (Run as Firstmate)
 
 `shared/profiles.js` exposes `role` (`'firstmate'` or `null`) from a validated boolean

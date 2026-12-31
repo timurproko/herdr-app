@@ -21,7 +21,7 @@ import { initProfiles, reloadProfiles, profilesSurface, cancelProfileEdit, profi
 import { initTerminals, reloadTerminals, terminalsPage, cancelTerminalEdit, terminalEditorActions } from './terminals-ui.js';
 import { cancelProfileDrag } from './profile-drag.js';
 import { cancelTerminalDrag } from './terminal-drag.js';
-import { cachedProfiles, composeProfiles, warmProfiles, setProfileRole, roleOrder, setRoleOrder } from './profiles.js';
+import { cachedProfiles, composeProfiles, warmProfiles, installedProfiles, setProfileRole, roleOrder, setRoleOrder } from './profiles.js';
 import { machinePicker } from './machine-picker.js';
 import { initPermissions, reloadPermissions, corePage, coreEditorActions } from './permissions.js';
 
@@ -70,7 +70,7 @@ export default class Settings extends View {
   set profileMachine(value) { this.settingsMachine = value ?? null; }
   init(_props, cx) {
     // A plugin's role list (Crew › Settings › Profiles) reads and changes the app's profiles through this.
-    provideProfiles({ list: warmProfiles, setRole: setProfileRole, order: roleOrder, setOrder: setRoleOrder });
+    provideProfiles({ installed: installedProfiles, list: warmProfiles, setRole: setProfileRole, order: roleOrder, setOrder: setRoleOrder });
     this.settingsOpening = openingIdentity(props()?.settingsOpening);
     const snapshot = customizationUpdateSnapshot(), resume = snapshot?.resume, job = snapshot?.job, now = Date.now();
     // Native overlay IDs are reused after Desktop restarts. Only a launch from

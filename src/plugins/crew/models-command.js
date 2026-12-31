@@ -125,6 +125,18 @@ export function privateAccounts(accounts) {
 const launchNames=new Map();
 export const clearLaunchNames=()=>launchNames.clear();
 
+// Worker inventory is not a fallback for an empty or malformed new catalog.
+function coordinatorCatalog(catalog) {
+  const separate='coordinatorModels' in catalog || 'coordinatorHarnesses' in catalog;
+  if(!separate)return {separate,models:catalog.models.filter(m=>m.coordinator==='supported'),harnesses:catalog.harnesses??[]};
+  const {coordinatorModels:models,coordinatorHarnesses:harnesses}=catalog;
+  const valid=row=>typeof row?.harness==='string' && !!row.harness;
+  if(!Array.isArray(models)||!Array.isArray(harnesses)||!models.every(m=>valid(m)&&typeof m.model==='string'&&m.model)||
+      !harnesses.every(h=>valid(h)&&(h.efforts==null||Array.isArray(h.efforts)&&h.efforts.every(e=>typeof e==='string'))))
+    return {separate,models:[],harnesses:[],invalid:true};
+  return {separate,models,harnesses};
+}
+
 export function modelClient(machine, current, send = invoke) {
   let home, root, folder, inspection;
   async function request(args,input) {
@@ -162,11 +174,13 @@ export function modelClient(machine, current, send = invoke) {
         !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
         !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
+    const coordinator=coordinatorCatalog(catalog);
     const names=catalogNames(catalog.models);
+    coordinator.names=coordinator.separate?catalogNames(coordinator.models):names;
     launchNames.delete(machine);
-    launchNames.set(machine,{home,revision:saved.revision,names});
+    launchNames.set(machine,{home,revision:saved.revision,names:coordinator.names});
     if(launchNames.size>8)launchNames.delete(launchNames.keys().next().value);
-    return {saved, catalog, names, running:inspect.running, plan};
+    return {saved, catalog, coordinator, names, running:inspect.running, plan};
   }
   // First launch lets the existing legacy gate create the default home.
   async function startPlan(present) {

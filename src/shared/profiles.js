@@ -182,7 +182,29 @@ export function selectTerminalShell(machine,shell){if(shell&&(!Array.isArray(she
 const cacheKey=machine=>`custom.profile-catalog:${JSON.stringify(machine??null)}`;
 const CACHE_MS=60000,pending=new Map(),retryAfter=new Map();
 function catalog(machine){const c=shared(cacheKey(machine));return c?.policy===4&&Array.isArray(c.native)&&c.probes&&typeof c.probes==='object'?c:null;}
-function commandList(items){return items.filter(p=>p.run).map(p=>({key:p.key,command:p.command}));}
+// Probe common CLI installations even without a configured profile. These are
+// discovery hints, not a support list. Native and custom CLI names also qualify.
+const cliNames=new Map([['a1','a1'],['claude','Claude Code'],['codex','Codex'],['pi','Pi'],['opencode','OpenCode'],['copilot','Copilot']]);
+function commandList(items){
+ const commands=items.filter(p=>p.run).map(p=>({key:p.key,command:p.command}));
+ for(const command of cliNames.keys())if(!commands.some(p=>p.command===command))commands.push({key:`cli:${command}`,command});
+ return commands;
+}
+export async function installedProfiles(machine){
+ const config=JSON.stringify(profileConfig(machine));
+ const items=await loadProfiles(machine), data=catalog(machine);
+ if(!data||config!==JSON.stringify(profileConfig(machine)))throw Error('Profiles changed. Refresh.');
+ const found=new Map();
+ function add(command){
+  const id=exeName(command);
+  if(!/^[a-z0-9][a-z0-9_.+-]{0,79}$/.test(id)||/^(?:bash|sh|zsh|fish|cmd|powershell|pwsh|node|env|wsl)$/.test(id))return;
+  found.set(id,cliNames.get(id)??id);
+ }
+ for(const p of items)if(p.key!=='terminal'&&p.available===true)add(p.command);
+ for(const p of data.native)if(p.installed&&p.key!=='terminal')add(p.run?.[0]);
+ for(const p of Object.values(data.probes))if(p.found&&cliNames.has(p.command))add(p.command);
+ return [...found];
+}
 function fromCatalog(machine,c){
  const items=composeProfiles(machine,c.native).map(p=>{
   if(!p.run)return p;
@@ -207,7 +229,7 @@ export function warmProfiles(machine){
  return loadProfiles(machine);
 }
 export function loadProfiles(machine){
- const key=cacheKey(machine);let config=JSON.stringify(profileConfig(machine));
+ const key=cacheKey(machine),config=JSON.stringify(profileConfig(machine));
  const existing=pending.get(key);if(existing?.config===config)return existing.promise;
  const job={config,promise:null};
  job.promise=(async()=>{
@@ -215,8 +237,6 @@ export function loadProfiles(machine){
    const native=await knownAgents({on:machine??null,current:()=>JSON.stringify(profileConfig(machine))===config});
    // A settings edit while detection was running invalidates that whole result.
    if(JSON.stringify(profileConfig(machine))!==config)return cachedProfiles(machine);
-   // Our own one-time migration is not such an edit: carry on with what it saved.
-   if(mergeRoleCopies(machine,composeProfiles(machine,native)))config=job.config=JSON.stringify(profileConfig(machine));
    const items=composeProfiles(machine,native),commands=commandList(items);
    const source=await readTextFile(`${appHome()}/mods/custom-new-menu/discovery.cjs`);
    if(!source)throw Error('Profile discovery unavailable');

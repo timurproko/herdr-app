@@ -1093,4 +1093,25 @@ filter('claude-haiku-4-5-20251001');assert.deepEqual(words(find(picker(),'model-
 filter('anthropic/claude-opus-4-20250514');assert.deepEqual(words(find(picker(),'model-pick-0')).slice(0,2),['Claude','Opus 4 (2025-05-14)']);
 click(picker(),'model-cancel');
 click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(),'unused-0')),['Codex','GPT-6 Astra Mini']);close();
+// The coordinator catalog is independent of workers. Do not lose same-model
+// routes, provider-specific IDs, bare aliases or rows awaiting Crew verification.
+{
+  const workers=JSON.stringify(replies.catalog.models);
+  const cli=(harness,model,provider='github-copilot')=>({harness,provider,model,coordinator:'supported'});
+  replies.catalog.coordinatorModels=[cli('copilot','claude-opus-5.5'),cli('claude','claude-opus-5-5','anthropic'),
+    cli('claude','opus','anthropic'),cli('opencode','claude-opus-5.5'),{...cli('future','new'),coordinator:'unsupported'}];
+  replies.catalog.coordinatorHarnesses=['claude','copilot','opencode','future'].map(harness=>({harness,efforts:['auto']}));
+  ui.provideProfiles({installed:async()=>[['future','Future']]});
+  open();await flush();const s=view.modelPage.session;
+  assert.deepEqual(Array.from(s.coordinatorChoices,c=>c.entry.model),['claude-opus-5.5','new','claude-opus-5-5','opus']);
+  assert.deepEqual(Array.from(s.coordinatorChoices[0].variants,r=>r.harness),['copilot','opencode']);
+  assert.equal(s.profiles[0][0],'future');assert.equal(s.efforts('opencode',true).length,1);
+  assert.equal(JSON.stringify(s.facts.catalog.models),workers);assert.ok(!s.workerChoices.some(c=>c.entry.harness==='future'));
+  for(const rows of [[],null,[{}]]){
+    replies.catalog.coordinatorModels=rows;await s.refresh();
+    assert.equal(s.coordinatorChoices.length,0);assert.ok(s.workerChoices.length);
+  }
+  delete replies.catalog.coordinatorModels;await s.refresh();assert.equal(s.coordinatorChoices.length,0);
+  delete replies.catalog.coordinatorHarnesses;await s.refresh();assert.ok(s.coordinatorChoices.length);close();
+}
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);
