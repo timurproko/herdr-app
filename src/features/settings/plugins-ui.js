@@ -2,7 +2,7 @@
 // (settings, prerequisites, list sections, pages; see docs/PLUGIN-UI.md) and this file
 // draws every one of them from the shared kit (settings-kit.js). Nothing here knows any
 // particular plugin: wording comes from the declarations, geometry from the kit.
-import { div, svg, image } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
 import { U, slot, description, button, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
@@ -19,9 +19,7 @@ import {settingsGroups, settingsCommands} from './settings-requests.js';
 import { pluginMachineContext, runPluginFixes, beginPluginUpdateCheck } from './plugins-operations.js';
 import { recordPluginUpdate } from './plugins-updates.js';
 
-// The app's launch profiles, handed in by Settings (main.js) so this renderer stays free of
-// the profile model: `{ list(machine) -> Promise<profile[]>, setRole(machine, key, role, on),
-// order(machine, role) -> keys, setOrder(machine, role, keys) }`.
+// Settings supplies CLI discovery without exposing profile commands to plugins.
 let profileService = null;
 export function provideProfiles(service) { profileService = service; }
 
@@ -89,9 +87,8 @@ export function initPlugins(view, cx, requested = null, options = {}) {
   view.pluginFocus = {}; // focus handles of popups, by the same keys as their open state
   view.pluginInputs = {}; // `${plugin}-${key}` -> { state, focused } of a text setting
   view.pluginTextareas = {}; // `${plugin}-${key}` -> { state, focused } of a longtext setting's page
-  view.pluginTextPage = null; // { plugin, key } while a longtext or profiles setting's page is open
+  view.pluginTextPage = null; // { plugin, key } while a longtext setting's page is open
   view.modelPage = null;
-  view.rolePage = null; // { machine, loading, error, items } of an open profiles page
   view.folderBrowser = null; // the open folder browser (one at a time)
   view.listPicker = null; // the open item picker of a list section (one at a time)
   view.pluginRowHover = null; // the added item under the pointer, which shows its Remove
@@ -156,13 +153,11 @@ function openTextPage(view, cx, plugin, def) {
   view.pluginTextPage = { plugin: plugin.id, key: def.key };
   cx.notify();
 }
-// The page a setting row opens: a longtext's textarea, or a role's profile list (below). Both
-// use the same page slot, back button and title.
+// A longtext page owns its textarea and back button.
 function openTextDef(view) {
   const page = view.pluginTextPage, plugin = PLUGINS.find(p => p.id === page?.plugin);
-  const def = plugin?.settings?.find(d => d.key === page.key && (d.type === 'longtext' || d.type === 'profiles'));
+  const def = plugin?.settings?.find(d => d.key === page.key && d.type === 'longtext');
   if (!def || !pluginEnabled(plugin)) return null;
-  if (def.type !== 'longtext') return { plugin, def, field: null };
   const field = view.pluginTextareas[`${plugin.id}-${def.key}`];
   return field ? { plugin, def, field } : null;
 }
@@ -171,9 +166,9 @@ export function openModelSection(view,cx,section) {
   const plugin=PLUGINS.find(p=>p.id===section.plugin);
   if(plugin?.modelPage?.section!==section.id||!pluginEnabled(plugin))return;
   closePluginTextPage(view);
-  openModels(view,cx,plugin,plugin.modelPage);
+  openModels(view,cx,plugin,plugin.modelPage,profileService?.installed);
 }
-export function closePluginTextPage(view) { view.pluginTextPage = null; view.rolePage = null; view.modelPage = null; }
+export function closePluginTextPage(view) { view.pluginTextPage = null; view.modelPage = null; }
 export function pluginTextOpen(view) { return Boolean(openTextDef(view)); }
 export function pluginTextChanged(view) {
   if (view.modelPage) return !view.modelPage.error && view.modelPage.session.changes.length>0;
@@ -181,67 +176,10 @@ export function pluginTextChanged(view) {
   return Boolean(open?.field) && tidyText(open.field.state.value()) !== tidyText(longtextValue(open.plugin, open.def));
 }
 
-// --- A role's profiles (`type: 'profiles'`, `role`) ----------------------------------------
-// The header machine's profiles that can be launched (and any already in the role, so they
-// can be switched off), each with a switch for the role; a profile in it gets the role's pill
-// on its row in + and on the Start page. No editing, removing or reordering here: that is
-// Settings › Profiles. A plugin may change only a role it gates (`profile.role.<role>`).
-const ownsRole = (plugin, def) => typeof plugin.gates?.[`profile.role.${def.role}`] === 'function';
-function openRolePage(view, cx, plugin, def) {
-  view.pluginTextPage = { plugin: plugin.id, key: def.key };
-  view.rolePage = null; reloadRolePage(view, cx);
-}
-// Role pages another Settings page links to (Settings › Profiles: "Add a crew profile"):
-// enabled plugins' `profiles` settings that carry an `addLabel`.
-export const roleLinks = () => PLUGINS.filter(plugin => pluginEnabled(plugin) && ownsAnyRole(plugin))
-  .flatMap(plugin => (plugin.settings ?? []).filter(def => def.type === 'profiles' && def.addLabel && ownsRole(plugin, def)).map(def => ({ plugin, def })));
-const ownsAnyRole = plugin => Object.keys(plugin.gates ?? {}).some(name => name.startsWith('profile.role.'));
-export function openRoleLink(view, cx, { plugin, def }) { openRolePage(view, cx, plugin, def); }
-export function reloadRolePage(view, cx) {
-  const open = openTextDef(view);
-  if (!open || open.def.type !== 'profiles' || !profileService) return;
-  const machine = view.settingsMachine ?? null, page = { machine, loading: true, error: null, items: view.rolePage?.machine === machine ? view.rolePage.items : [] };
-  view.rolePage = page;
-  cx.spawn(async (cx) => {
-    try {
-      const role = open.def.role, all = (await profileService.list(machine)).filter(p => p.key !== 'terminal' && (p.available === true || p.role === role));
-      if (view.rolePage !== page) return;
-      page.items = all; // in the Profiles order: a role has no order of its own to keep
-    } catch (e) { if (view.rolePage === page) page.error = String(e?.message ?? e).slice(0, 300); }
-    if (view.rolePage === page) { page.loading = false; cx.notify(); }
-  });
-  cx.notify();
-}
-function rolePageContent(view, t, plugin, def) {
-  const id = `st-plugin-${plugin.id}-${def.key}`, page = view.rolePage, items = page?.items ?? [];
-  const usable = Boolean(page && !page.loading && profileService && ownsRole(plugin, def) && pluginEnabled(plugin));
-  const glyph = p => p.icon ? (p.tint ? svg(p.icon).size(U.icon).text_color(t.foreground) : image(p.icon).size(U.icon)) : svg('icons/shell.svg').size(U.icon).text_color(t.foreground);
-  // `title`: the page's own name when the row's label would repeat its parent (Profiles ›
-  // Profiles); the row keeps `label`.
-  return v_flex().id(`${id}-page`).w_full().gap(10).pr(16)
-    .child(view.heading(t, def.title ?? def.label, def.about))
-    .when(Boolean(page?.error), el => el.child(description(t, page.error).text_color(t.blocked)))
-    .when(Boolean(page?.loading) && !items.length, el => el.child(description(t, 'Checking profiles…').id(`${id}-loading`)))
-    .when(Boolean(page) && !page.loading && !page.error && !items.length, el => el.child(description(t, 'No profiles are available on this machine.').id(`${id}-empty`)))
-    .child(v_flex().id(`${id}-list`).w_full().border_t(1).border_color(t.border)
-      .children(items.map((p, index) => h_flex().id(`${id}-row-${p.key}`).w_full().py(10).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(slot(glyph(p), U.icon))
-        .child(v_flex().flex_1().min_w(0).gap(4)
-          .child(div().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(p.name))
-          .child(div().min_w(0).truncate().text_size(U.meta).text_color(t.dim).child(`${p.available === true ? 'Available' : 'Not found'} · ${p.command || p.key}`)))
-        .child(view.toggle(t, `${id}-toggle-${p.key}`, p.role === def.role, (_e, cx) => {
-          if (!usable) return;
-          const on = p.role !== def.role;
-          profileService.setRole(page.machine, p.key, def.role, on);
-          page.items = items.map(item => item.key === p.key ? { ...item, role: on ? def.role : null } : item); cx.notify();
-        })))));
-}
-
 export function pluginTextPage(view, t, cx) {
   if(view.modelPage?.current())return modelLists(view,t,cx);
   const open = openTextDef(view);
   if (!open) return div();
-  if (open.def.type === 'profiles') return rolePageContent(view, t, open.plugin, open.def);
   const { plugin, def, field } = open, id = `st-plugin-${plugin.id}-${def.key}`;
   const usesDefault = tidyText(field.state.value()) === tidyText(def.default);
   return v_flex().id(`${id}-page`).w_full().gap(10).pr(16)
@@ -980,7 +918,7 @@ const liveState = (view, plugin, def) => def.live.state(viewContext(view, plugin
 // A machine setting is never a field: the Settings header's machine picker sets it.
 const shownSettings = (view, plugin) => (plugin.settings ?? []).filter(d => !d.hidden && d.type !== 'machine' && d.place !== 'requirements' && (!d.live || liveState(view, plugin, d)?.shown === true));
 
-const cardPage = def => def.place === 'card' && (def.type === 'profiles' || (def.type === 'longtext' && !def.toggle));
+const cardPage = def => def.place === 'card' && def.type === 'longtext' && !def.toggle;
 function settingField(view, t, plugin, def) {
   const value = pluginSetting(plugin, def.key), id = `st-plugin-${plugin.id}-${def.key}`;
   if (def.live && ['toggle', 'choice'].includes(def.type)) {
@@ -1002,21 +940,21 @@ function settingField(view, t, plugin, def) {
   if (cardPage(def)) {
     const onOpen = cx => {
       if (view.pluginClosed || !pluginEnabled(plugin) || setupUnavailable(view,plugin)) return;
-      if (def.type === 'profiles') openRolePage(view,cx,plugin,def);
-      else openTextPage(view,cx,plugin,def);
+      openTextPage(view,cx,plugin,def);
     };
     return settingsRow(t,id,{label:def.label,context:'card',onOpen})
       .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(def.label))
       .child(chevronSlot(t,'right',`${id}-chevron`));
   }
-  if (def.type === 'profiles') {
-    // A machine-scoped subpage, not a stored plugin preference.
-    return settingsRow(t, id, { tall: Boolean(def.about), context: 'card', label: def.about ? `${def.label}: ${def.about}` : def.label })
-      .on_click((_e, cx) => openRolePage(view, cx, plugin, def))
-      .child(v_flex().flex_1().min_w(0).gap(2)
-        .child(div().text_size(U.font).text_color(t.foreground).child(def.label))
-        .when(Boolean(def.about), e => e.child(description(t, def.about))))
-      .child(chevronSlot(t, 'right'));
+  if (def.type === 'navigation') {
+    const machine=view.settingsMachine;
+    const onOpen=cx=>{
+      if(view.pluginClosed||view.section!=='plugins'||view.pluginFixing||view.settingsMachine!==machine||!pluginEnabled(plugin))return;
+      if(plugin.modelPage?.section===def.key)view.navigateSection(def.key,cx);
+    };
+    return settingsRow(t,id,{context:'card',label:def.label,onOpen})
+      .child(div().flex_1().min_w(0).truncate().text_size(U.font).text_color(t.foreground).child(def.label))
+      .child(chevronSlot(t,'right',`${id}-chevron`));
   }
   if (def.type === 'longtext') {
     // A row that opens the setting's own page, like Look > Statusbar > Left sidebar;

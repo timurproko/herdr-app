@@ -450,11 +450,20 @@ rail's ink centres from the screenshot. Receipts record the executable hash, sou
 head, logical gaps/widths and App/Core shutdown.
 
 Natively proven at 100% and 130%: the Spaces/Agents/Git three-dots, the Git/Files title
-chevron, +, the rail bottom and middle three-dots, the rail axis and Start Crew's
-row-hover, button-hover and Tab-focus frames. Follow-up, proven only by unit tests so
-far: Settings Usage/Plugins disclosure rows, Settings field pickers, the status-bar
-account picker, the terminal title menu, every right-click menu, and Start Crew's
-Enter/Space activation (`tests/menu-inline-action.test.mjs`).
+chevron, +, the rail bottom and middle three-dots and the rail axis. Follow-up,
+proven only by unit tests so far: Settings Usage/Plugins disclosure rows, Settings
+field pickers, the status-bar account picker, the terminal title menu, every
+right-click menu and inline button activation (`tests/menu-inline-action.test.mjs`).
+
+### Coordinator (windowless)
+
+Run `node --experimental-vm-modules tests/<name>.test.mjs` for `space-start`
+(both launch surfaces and C), `firstmate-profile-role` (legacy data, gate, queue,
+confirmation, repair and fake Core), `crew-models-home` (passive home and policy
+checks), `coordinator-profiles`, `crew-models` and `crew-models-apply` (CLI inventory,
+compact catalogs, draft, dropdown and publication), `crew-projects-ui` and
+`settings-back-button` (both navigation paths, machine and dirty-page guards).
+These tests use fake transports and do not start an agent, terminal or app.
 
 ## Named component update progress
 

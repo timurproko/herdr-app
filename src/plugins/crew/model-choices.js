@@ -51,13 +51,14 @@ export function catalogNames(models){
 
 // Keep the first eligible catalog record as the default. A search can find another
 // runner's spelling, but must never choose a different execution path.
-export function modelChoices(models,names){
+export function modelChoices(models,names,{allModels=false}={}){
   const choices=new Map(), families=new Set();
   for(const entry of models){
     const label=modelLabel(entry,names), {key,brand,caption}=label;
     const concrete=/^claude-(opus|sonnet|haiku)-\d/i.exec(entry.model);
     if(concrete)families.add(`${brand}/${concrete[1]}`);
-    if(!choices.has(key))choices.set(key,{...label,entry,terms:[caption,label.name]});
+    if(!choices.has(key))choices.set(key,{...label,entry,variants:[],terms:[caption,label.name]});
+    choices.get(key).variants.push(entry);
     choices.get(key).terms.push(entry.harness,entry.model,entry.provider,`${entry.provider??''}/${entry.model}`);
   }
   // Suppress the alias row, not its search terms. The caller has already
@@ -65,10 +66,10 @@ export function modelChoices(models,names){
   const byProvider=new Map();
   for(const {terms,...choice} of choices.values()){
     const {entry,brand}=choice;
-    if(families.has(`${brand}/${entry.model}`))continue;
+    if(!allModels&&families.has(`${brand}/${entry.model}`))continue;
     const family=/^claude-(opus|sonnet|haiku)-\d/i.exec(entry.model)?.[1];
     const alias=family&&choices.get(modelLabel({...entry,model:family}).key);
-    if(alias)terms.push(...alias.terms);
+    if(!allModels&&alias)terms.push(...alias.terms);
     if(!byProvider.has(choice.provider))byProvider.set(choice.provider,[]);
     byProvider.get(choice.provider).push({...choice,search:terms.join(' ').toLowerCase()});
   }

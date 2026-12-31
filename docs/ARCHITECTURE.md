@@ -1269,9 +1269,9 @@ src/plugins/
   - `pluginGate(name, context)` is the one **required** moment: exactly one enabled plugin
     must claim it and return a prepared object, otherwise the result is a refusal with a
     reason and the feature must stop. Nothing is swallowed and there is no "carry on
-    without it". Gates: `profile.role.firstmate` (`{ machine, space, profile, argv, cwd,
-    token }` captured at the click plus lifetime and choice-presentation callbacks;
-    returns `{ cwd, labels, env }` and, for managed Crew, a bound plan). Use a gate only where a
+    without it". `crew.coordinator` receives the captured machine, space and request token
+    plus lifetime and presentation callbacks. It returns a bound managed plan, startup folder,
+    labels and PATH, or a repair/cancellation result. Use a gate only where a
     silent fallback would be wrong; everything else stays a hook/event/transform.
 - Add a hook only where a feature can fall back cleanly. Integration plugins keep
   their hooks free of UI; Settings draws their controls from their declaration
@@ -2093,20 +2093,33 @@ read-only internal shape; this narrower dependency is not covered by `check:host
 and must not acquire write access through the separate tab-move exception.
 No profile startup path writes the core document.
 
-### Profile roles (Run as Firstmate)
+### Coordinator catalog
 
-`shared/profiles.js` exposes `role` (`'firstmate'` or `null`) from a validated boolean
-`firstmate` on the custom entry or its override, keyed by the stable profile key; the
-Terminal row never has one. The editor's checkbox is separate from **Show in + menu**;
-`ui/rolePill` marks role profiles in Settings, the **+** menu and the Start page.
-`profile-actions.js` copies the role into the captured launch job and allows one pending
-role job per machine. `tabs/profile-launches.js` runs `pluginGate('profile.role.<role>')`
-before reading the worker source and treats any refusal as the job's failure: a
-coordinator profile is never started as an ordinary agent. `roleLaunch` accepts only a
-startup folder, `custom.*` labels and a scoped environment (`PATH`, `CREW_*`, `FM_*`).
-`profile-launch.cjs` revalidates the role request and adds `custom.profile.role` and the
-prepared labels at `terminal.run`. The portable role key remains `firstmate`; Crew owns
-its gate. On an explicit click it checks the machine, tool and profile command.
+Intelligence combines two independent reads for the selected machine. Passive
+profile discovery supplies installed executable identities before menu visibility
+and without interpreting role flags or copying profile arguments. Crew's
+`coordinatorHarnesses` and `coordinatorModels` extend the original agents'
+coordinator catalog, efforts and compatibility. Model efforts override CLI
+defaults. Compact verdict codes use `coordinatorReasons`; `coordinatorOmitted`
+counts or the absence of all advertised additions signal a partial catalog.
+Only explicit Refresh requests fresh model listings; cached machine
+profile discovery completes independently without blocking policy editing. The picker offers every reported model, grouping only
+identical provider/model pairs and retaining their CLI variants. A Copilot Claude
+model is not an alias for a Claude Code model. The worker picker and Not in use
+stay on `harnesses` and `models`. Older managed catalogs without the new
+fields keep their existing coordinator verdicts. Empty additions introduce
+no new routes and malformed data cannot grant support. Installation is not approval
+to save a combination or launch it.
+
+### Dedicated Coordinator launch
+
+Both + and Start submit the same `kind: 'coordinator'` job from their first row or
+focused C shortcut. `profile-actions.js` captures machine, space, active tab, shell
+and request lifetime, not a profile key or argv. One pending start per machine is
+allowed. Tabs owns dispatch and checks the captured context and enabled gate again
+after asynchronous work. Legacy `firstmate` data stays portable but no longer forces
+hidden profiles into menus. Stale role jobs refuse rather than launch literally.
+The terminal worker still revalidates scoped labels and environment at startup.
 Crew Intelligence and Start run passive `crew home` once for the launch folder. Explicit
 `CREW_HOME` wins, resolved in the same working directory as Crew. Otherwise the
 folder can be the home if it has a `crew.json` marker and no `coordinator` child.
@@ -2115,16 +2128,16 @@ has a `crew.json` marker. Only existence is checked, never registry contents.
 Two candidates stop both paths with “Two Crew homes were found.” No candidate or
 a failed `coordinator inspect` of the one selected home also stops both before
 policy reads or planning. Resolution never lists projects, scans tasks or asks
-Fleet about terminals. Only Crew's explicit no-home-yet refusal with `CREW_HOME`
-unset lets first Start use legacy `home --ensure`; Crew Intelligence only asks for setup.
-Only legacy startup uses the live-terminal label guard.
-A known pre-contract tool or `mode:legacy` keeps the literal profile argv, optional
-transforms and legacy account environment. An ambiguous probe is not a legacy decision.
+Fleet about terminals. Missing homes and pre-contract tools require setup or update;
+a legacy policy or exhausted choices direct the person to the launch machine's
+Intelligence page. Never initialize on launch. Rolling back Herdr does not revert
+Crew policy; a newer CLI route may require the corresponding version of Crew.
 A shell can outlive `crew end`, so managed starts rely on Crew's planned owner state
 and admission rather than a terminal label.
 
-Managed Start Crew is the only command exception. The gate presents the first choice
-by notification; backups or a changed choice use a one-shot confirmation in the same
+A same-revision policy read distinguishes a named preference from Auto. The gate
+shows an eligible first preference by notification; Auto, backups or a changed
+choice use a one-shot confirmation followed by another owner and plan check in the same
 Tabs job. Only the decision returns through the existing command pump. Neither the
 revision nor the choice token goes into shared settings. Tabs validates the home and
 plan identifiers and constructs `crew coordinator launch --home HOME --expect REVISION

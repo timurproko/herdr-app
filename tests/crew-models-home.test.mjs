@@ -41,7 +41,7 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
   const calls=[], checked=[];
   const replies={
     '--capabilities':{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']},
-    read:{policy:{global:{},coordinators:[]}}, catalog:{accounts:[],models:[
+    read:{policy:{global:{},coordinators:[],coordinatorLaunch:{preferred:{harness:'pi',model:'test',provider:'demo'},effort:'auto'}}}, catalog:{accounts:[],models:[
       {provider:'other',model:'test',displayName:'Wrong provider'},
       {provider:'demo',model:'test',displayName:'Named Choice'}]}, inspect:{running:{state:'inactive'}},
     plan:{running:{state:'inactive'},mode:'managed',candidates:[{harness:'pi',model:'test',provider:'demo',status:'next'}],next:0,choiceToken},
@@ -80,25 +80,26 @@ for(const {name,folder,markers=[],override,root,error,homeReply,inspectReply} of
   if(error){
     await assert.rejects(page.load(),error,name);
     const plan=start.startPlan(()=>assert.fail(name));
-    if(error===fresh)assert.equal(await plan,null,name);
-    else await assert.rejects(plan,error,name);
+    await assert.rejects(plan,error,name);
     assert.equal(page.home,undefined);assert.equal(start.home,undefined);
     assert.deepEqual(calls,[...probe,...probe],name);
   }else{
     await page.load();await page.load();
-    const managed=await start.startPlan(detail=>{assert.equal(detail,'Demo Named Choice · Provider login');return true;});
+    const managed=await start.startPlan(detail=>{assert.equal(detail,'Demo Named Choice · Pi · Provider login · Auto');return true;});
     assert.equal(page.home,root,name);assert.equal(managed.home,root,name);assert.equal(start.folder,folder,name);
     const load=['read','catalog','inspect','plan'];
-    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','plan'],name);
+    assert.deepEqual(calls,[...probe,'read','catalog','plan',...load,...probe,'plan','read','plan'],name);
     // Neither unavailable catalog data nor an old display name gates a provider login.
     replies.plan.revision='c'.repeat(64);
+    replies.read.revision=replies.plan.revision;
     for(const catalog of [replies.catalog,{ok:false,error:{code:'offline'}}]){
       replies.catalog=catalog;calls.length=0;
-      const launch=await start.startPlan(detail=>{assert.equal(detail,'Demo Test · Provider login');return true;});
+      const launch=await start.startPlan(detail=>{assert.equal(detail,'Demo Test · Pi · Provider login · Auto');return true;});
       assert.equal(launch.revision,replies.plan.revision);
-      assert.deepEqual(calls,[...probe,'plan','plan'],'No catalog round trip on the launch path');
+      assert.deepEqual(calls,[...probe,'plan','read','plan'],'No catalog round trip on the launch path');
     }
     replies.plan.candidates=[{harness:'claude',accountRef:'saved',model:'opus',status:'next'}];
+    replies.read.policy.coordinatorLaunch.preferred=replies.plan.candidates[0];
     replies.catalog={revision,accounts:[]};
     await assert.rejects(start.startPlan(()=>assert.fail('Claude still requires fresh accounts')),{code:'stale-revision'});
   }

@@ -14,14 +14,14 @@ import { terminalSpacingLabel, changeTerminalSpacing } from './terminal-spacing.
 import { spacesPage } from './spaces-ui.js';
 import { settingsSections } from './settings-sections.js';
 import { statusbarSection, sidebarLookPage, lookBackButton, LOOK_BACK_LABEL_INSET } from './sidebar-ui.js';
-import { initPlugins, reloadPlugins, openModelSection, pluginsPage, pluginConfirmation, pluginTextPage, pluginTextActions, pluginTextOpen, pluginTextChanged, closePluginTextPage, clearPluginForms, provideProfiles, followSettingsMachine, pluginsChecking, recheckAllPlugins, reloadRolePage, roleLinks as pluginRoleLinks, openRoleLink as openPluginRoleLink } from './plugins-ui.js';
+import { initPlugins, reloadPlugins, openModelSection, pluginsPage, pluginConfirmation, pluginTextPage, pluginTextActions, pluginTextOpen, pluginTextChanged, closePluginTextPage, clearPluginForms, provideProfiles, followSettingsMachine, pluginsChecking, recheckAllPlugins } from './plugins-ui.js';
 import { closeBrowser } from './folder-browser.js';
 import { settingsBackButton, initSettingsPageScroll, settingsPageScroll } from './settings-back.js';
 import { initProfiles, reloadProfiles, profilesSurface, cancelProfileEdit, profileEditorActions } from './profiles-ui.js';
 import { initTerminals, reloadTerminals, terminalsPage, cancelTerminalEdit, terminalEditorActions } from './terminals-ui.js';
 import { cancelProfileDrag } from './profile-drag.js';
 import { cancelTerminalDrag } from './terminal-drag.js';
-import { cachedProfiles, composeProfiles, warmProfiles, setProfileRole, roleOrder, setRoleOrder } from './profiles.js';
+import { cachedProfiles, composeProfiles, installedProfiles } from './profiles.js';
 import { machinePicker } from './machine-picker.js';
 import { initPermissions, reloadPermissions, corePage, coreEditorActions } from './permissions.js';
 
@@ -69,8 +69,8 @@ export default class Settings extends View {
   get profileMachine() { return this.settingsMachine ?? null; }
   set profileMachine(value) { this.settingsMachine = value ?? null; }
   init(_props, cx) {
-    // A plugin's role list (Crew › Settings › Profiles) reads and changes the app's profiles through this.
-    provideProfiles({ list: warmProfiles, setRole: setProfileRole, order: roleOrder, setOrder: setRoleOrder });
+    // Intelligence reads installed CLI identities, never profile arguments.
+    provideProfiles({ installed: installedProfiles });
     this.settingsOpening = openingIdentity(props()?.settingsOpening);
     const snapshot = customizationUpdateSnapshot(), resume = snapshot?.resume, job = snapshot?.job, now = Date.now();
     // Native overlay IDs are reused after Desktop restarts. Only a launch from
@@ -85,6 +85,7 @@ export default class Settings extends View {
     this.lookPage = this.section === 'look' && props()?.lookPage === 'sidebar' ? 'sidebar' : null;
     const requestedMachine = this.section === 'profiles' ? props()?.profilesMachine
       : this.section === 'terminals' ? (props()?.terminalsMachine === null || typeof props()?.terminalsMachine === 'string' ? props().terminalsMachine : props()?.profilesMachine)
+      : this.section === 'intelligence' ? props()?.intelligenceMachine
       : this.section === 'core' ? props()?.coreMachine
       : props()?.usageMachine;
     this.settingsMachine = requestedMachine === null || typeof requestedMachine === "string" ? requestedMachine : spaces().find(s => s.active)?.machine ?? null;
@@ -744,15 +745,25 @@ export default class Settings extends View {
 
   // Alerts ---------------------------------------------------------------
 
-  // Settings › Profiles links to a plugin's role page (Crew: "Add a crew profile"); its Back
-  // (button or Escape) returns to Profiles, not to Plugins.
-  roleLinks() { return pluginRoleLinks(); }
-  openRoleLink(link, cx) {
-    if (this.profileEdit || this.terminalEdit) return;
-    cancelProfileDrag(this);
-    this.selectSection('plugins'); this.pluginTarget = null; this.pluginConfirm = null; this.pluginTextFrom = 'profiles';
-    followSettingsMachine(this); reloadPlugins(this, cx);
-    openPluginRoleLink(this, cx, link); cx.notify();
+  // Sidebar and plugin navigation share the same lifetime and dirty-draft guards.
+  navigateSection(id,cx,confirmed=false) {
+    const s=SECTIONS.find(section=>section.id===id);
+    if(this.pluginClosed||!s||!sectionAvailable(s))return;
+    if(!confirmed&&this.leaveModels(cx,next=>this.navigateSection(id,next,true)))return;
+    cancelProfileDrag(this);cancelTerminalDrag(this);
+    this.selectSection(id);
+    openModelSection(this,cx,s);
+    this.pluginTarget=null;this.pluginConfirm=null;this.pluginChoice=null;
+    this.lookPage=null;this.permissionPickerOpen=false;this.picking=null;this.machineEdit=null;
+    this.settingsHostOpen=false;this.usageHostOpen=false;this.profileHostOpen=false;this.profileShellOpen=false;
+    this.handle.focus();
+    if(id==='machines')cx.spawn(async cx=>{await this.loadMachines();cx.notify();});
+    if(id==='updates')refreshCustomizationUpdates(this,cx);
+    if(id==='core')reloadPermissions(this,cx);
+    if(id==='profiles'&&!this.profileEdit)reloadProfiles(this,cx);
+    if(id==='terminals'&&!this.terminalEdit)reloadTerminals(this,cx);
+    if(id==='plugins'){followSettingsMachine(this);reloadPlugins(this,cx);}
+    cx.notify();
   }
   get modelPlatform() { return window()?.platform; }
   leaveModels(cx,proceed) {
@@ -760,9 +771,7 @@ export default class Settings extends View {
   }
   closePluginPage(cx,confirmed=false) {
     if (!confirmed && this.leaveModels(cx,next=>this.closePluginPage(next,true))) return;
-    const from = this.pluginTextFrom; this.pluginTextFrom = null;
     closePluginTextPage(this);
-    if (from === 'profiles') { this.selectSection('profiles'); reloadProfiles(this, cx); }
   }
 
   machineSection() {
@@ -786,7 +795,7 @@ export default class Settings extends View {
         if(this.section==='terminals')reloadTerminals(this,cx);
         if(this.section==='core')reloadPermissions(this,cx);
         if (this.modelPage) this.modelPage.switchMachine(cx);
-        else if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);reloadRolePage(this,cx);}
+        else if(this.section==='plugins'){this.listPicker=null;closeBrowser(this);for(const id of followSettingsMachine(this))reloadPlugins(this,cx,id);}
         cx.notify();
       }.bind(this)});
   }
@@ -1020,31 +1029,7 @@ export default class Settings extends View {
             .cursor_pointer()
             .bg(on ? t.selected : "#00000000")
             .hover((st) => st.bg(itemHover(t, on)))
-            .on_click(function navigate(_e, cx, confirmed=false) {
-              if(!sectionAvailable(s))return;
-              if(!confirmed && this.leaveModels(cx,next=>navigate.call(this,null,next,true)))return;
-              cancelProfileDrag(this);cancelTerminalDrag(this);
-              this.selectSection(s.id);
-              openModelSection(this,cx,s);
-              this.pluginTarget = null; this.pluginTextFrom = null;
-              this.pluginConfirm=null;this.pluginChoice=null;
-              this.lookPage = null;
-              this.permissionPickerOpen = false;
-              this.picking = null;
-              this.machineEdit = null;
-              this.settingsHostOpen = false;
-              this.usageHostOpen = false;
-              this.profileHostOpen = false;
-              this.profileShellOpen = false;
-              this.handle.focus();
-              if (s.id === "machines") cx.spawn(async (cx) => { await this.loadMachines(); cx.notify(); });
-              if (s.id === 'updates') refreshCustomizationUpdates(this, cx);
-              if (s.id === 'core') reloadPermissions(this, cx);
-              if (s.id === 'profiles' && !this.profileEdit) reloadProfiles(this, cx);
-              if (s.id === 'terminals' && !this.terminalEdit) reloadTerminals(this, cx);
-              if (s.id === 'plugins') { followSettingsMachine(this); reloadPlugins(this, cx); }
-              cx.notify();
-            }.bind(this))
+            .on_click((_e,cx)=>this.navigateSection(s.id,cx))
             .child(slot(svg(I(s.icon)).size(U.icon).text_color(on ? t.foreground : t.muted)))
             .child(div().flex_1().text_size(U.font).text_color(on ? t.foreground : t.muted).child(s.title))
             .when(s.id === "updates" && waiting, (el) => el.child(div().w(7).h(7).rounded(4).bg(t.accent)));
@@ -1093,7 +1078,7 @@ export default class Settings extends View {
       })
       .child(dialogHeader(t, "Settings", (_e,cx) => {if(!this.leaveModels(cx,()=>this.dismiss()))this.dismiss();}, this.headerTools(t))
         .when((this.section === 'look' && Boolean(this.lookPage)) || (this.section === 'plugins' && (Boolean(this.pluginTarget) || pluginTextOpen(this))), el => el.child(
-          (this.section === 'plugins' && pluginTextOpen(this) ? settingsBackButton(this, t, {id:'st-plugin-text-back',parent:this.pluginTextFrom==='profiles'?'Profiles':'Plugins',onBack:cx=>this.closePluginPage(cx)})
+          (this.section === 'plugins' && pluginTextOpen(this) ? settingsBackButton(this, t, {id:'st-plugin-text-back',parent:'Plugins',onBack:cx=>this.closePluginPage(cx)})
             : this.section === 'plugins' ? settingsBackButton(this, t, {id:'st-plugin-back',parent:'Plugins',onBack:cx=>this.backToPlugins(cx)})
             : lookBackButton(this, t)).absolute().top(8)
             .left(SETTINGS_NAV_WIDTH + DIALOG_SCROLL.inset + SETTINGS_CONTENT_INSET - LOOK_BACK_LABEL_INSET))))

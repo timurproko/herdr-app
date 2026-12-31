@@ -1,7 +1,8 @@
 // Profile popups are short-lived; the mounted tab bar owns their startup jobs.
 import { shared, setShared, spaces, machines, exec, readTextFile, appHome, run, notify } from './host.js';
 
-import { pluginTransform, pluginGate } from './plugins.js';
+import { pluginTransform, pluginGate, pluginGateReady } from './plugins.js';
+import { openSettings } from './settings-dialog.js';
 import * as overlays from './host.js';
 
 // What a role gate may hand to the launch worker: the home as startup cwd, a few
@@ -35,7 +36,7 @@ function presentChoice(owner, cx, job, detail, kind) {
     const request = `${job.token}-${kind}`;
     const pending = owner.profileDecisions ??= new Map();
     const overlay = overlays.openOverlay({mod:'custom-confirm', kind:'dialog', modal:true, frame:'none', width:440,
-      props:{action:'start-crew', request, detail, changed:kind === 'changed'}});
+      props:{action:'start-crew', request, detail, changed:kind === 'changed', auto:kind === 'auto'}});
     const timeout = cx.timer.after(45000, () => {
       pending.delete(request);
       overlays.closeOverlay(overlay);
@@ -67,7 +68,10 @@ export function startProfileLaunches(owner, cx) {
     owner.profileLaunches.add(job.token);
     cx.spawn(async cx => {
       await cx.sleep(0);
-      const current = () => (shared(key) ?? []).some(j => j.token === job.token && j.phase === 'starting' && j.expiresAt > Date.now());
+      const coordinator=job.kind==='coordinator';
+      const current = () => (shared(key) ?? []).some(j => j.token === job.token && j.phase === 'starting' && j.expiresAt > Date.now()) &&
+        (!coordinator || (pluginGateReady('crew.coordinator') && spaces().some(s=>s.id===job.space&&s.active&&(s.machine??null)===job.machine&&
+          (s.tabs.find(t=>t.active)?.id??null)===job.originTab)));
       const state = phase => {
         const jobs = shared(key) ?? [];
         if (!jobs.some(j => j.token === job.token && j.phase !== phase)) return;
@@ -75,24 +79,34 @@ export function startProfileLaunches(owner, cx) {
       };
       let managedDispatch = false;
       try {
-        if (!(shared(key) ?? []).some(j => j.token === job.token && j.phase === 'queued')) return;
+        if (!(shared(key) ?? []).some(j => j.token === job.token && j.phase === 'queued' && j.expiresAt>Date.now())) return;
         state('starting');
         if (!machines().some(m => m.name === job.machine && m.layout === 'ready') || job.space && !spaces().some(s => s.id === job.space && (s.machine ?? null) === job.machine))
           throw Error('The target machine or space is no longer available.');
         // A role-marked profile must be prepared by its plugin gate first. Any refusal ends
         // the job here: a coordinator profile is never started as an ordinary agent.
         let role = null, managed = null;
-        if (job.role) {
-          const gate = await pluginGate(`profile.role.${job.role}`, { machine: job.machine, space: job.space, profile: job.profile, argv: job.argv, cwd: job.cwd, token: job.token,
-            isCurrent:current, presentChoice:(detail,kind) => current() && presentChoice(owner,cx,job,detail,kind) });
-          if (!gate.ok) throw Error(gate.reason);
-          role = roleLaunch(gate.value);
-          if (gate.value.managed != null) {
-            if (job.role !== 'firstmate' || gate.plugin !== 'crew') throw Error('Unexpected managed launch.');
-            if (gate.value.managed.cancelled) { state('cancelled'); return; }
-            managed = managedCommand(gate.value.managed, role.cwd);
-            role.env = {PATH:role.env.PATH};
+        if(coordinator){
+          if(!current())throw Error('Coordinator is unavailable. Check Crew and the active space.');
+          const gate=await pluginGate('crew.coordinator',{machine:job.machine,space:job.space,token:job.token,
+            isCurrent:current,presentChoice:(detail,kind)=>current()&&presentChoice(owner,cx,job,detail,kind)});
+          if(!gate.ok)throw Error(gate.reason);
+          if(gate.plugin!=='crew'||!gate.value.managed||!current())throw Error('The Crew launch request expired or is invalid.');
+          const plan=gate.value.managed;
+          if(plan.cancelled){state('cancelled');return;}
+          if(plan.repair){
+            openSettings({section:'intelligence',intelligenceMachine:job.machine},{height:620});
+            throw Error(plan.repair);
           }
+          role=roleLaunch(gate.value);
+          managed=managedCommand(plan,role.cwd);
+          role.env={PATH:role.env.PATH};
+        }else if(job.role){
+          if(job.role==='firstmate')throw Error('Use Coordinator in + or Start instead.');
+          const gate=await pluginGate(`profile.role.${job.role}`,{...job,isCurrent:current});
+          if(!gate.ok)throw Error(gate.reason);
+          if(gate.value.managed)throw Error('Unexpected managed launch.');
+          role=roleLaunch(gate.value);
         }
         const source = await readTextFile(`${appHome()}/mods/custom-new-menu/profile-launch.cjs`);
         if (!source) throw Error('Profile startup is unavailable.');
@@ -103,8 +117,8 @@ export function startProfileLaunches(owner, cx) {
         const local = id => job.machine && id?.startsWith(`${job.machine}/`) ? id.slice(job.machine.length + 1) : id;
         managedDispatch = Boolean(managed);
         const result = await exec('node', ['--input-type=commonjs', '-e', source, '--', JSON.stringify({
-          stage: 'launch-profile', profile: job.profile, space: local(job.space), shell: job.shell, argv, cwd: role ? role.cwd : job.cwd,
-          ...(role ? { role: job.role, labels: role.labels, env: role.env } : {}),
+          stage: 'launch-profile', profile: coordinator?undefined:job.profile, space: local(job.space), shell: job.shell, argv, cwd: role ? role.cwd : job.cwd,
+          ...(role ? { role: coordinator?'firstmate':job.role, labels: role.labels, env: role.env } : {}),
         })], { on: job.machine, timeout: 45000 });
         const reply = result.code === 0 ? JSON.parse(result.stdout) : null;
         if (!reply?.ok) throw Error(reply?.error || 'Profile startup could not be confirmed. Check the new tab before trying again.');
@@ -125,7 +139,7 @@ export function startProfileLaunches(owner, cx) {
       } catch (e) {
         state('failed');
         if(e?.obsolete)return;
-        notify({ title: job.role ? `Could not start ${job.name || 'profile'} as crew coordinator` : `Could not open ${job.name || 'profile'}`, body: managedDispatch ? 'Crew startup could not be confirmed. Check the terminal before starting again.' : e?.message || 'Profile startup failed.', level: 'error' });
+        notify({ title: coordinator?'Could not start Coordinator':job.role ? `Could not start ${job.name || 'profile'} as crew coordinator` : `Could not open ${job.name || 'profile'}`, body: managedDispatch ? 'Crew startup could not be confirmed. Check the terminal before starting again.' : e?.message || 'Profile startup failed.', level: 'error' });
       } finally { owner.profileLaunches.delete(job.token); }
     });
   }

@@ -4,40 +4,17 @@ export const profileKey=machine=>`custom.profiles:${JSON.stringify(machine??null
 const safeKey=key=>typeof key==='string'&&key.length>0&&key.length<=100&&!/[\0\r\n]/.test(key)&&!['__proto__','constructor','prototype'].includes(key);
 const string=(v,max=4096)=>typeof v==='string'&&v.length<=max&&!/[\0\r\n]/.test(v)?v.trim():'';
 const args=value=>Array.isArray(value)&&value.length<=128&&value.every(x=>typeof x==='string'&&!x.includes('\0'))&&JSON.stringify(value).length<=16384?value:[];
-// Launch roles are profile metadata bound to the stable profile key, never to a name or
-// executable. 'firstmate' marks a coordinator profile; the launch path must prepare that
-// role through a required plugin gate or refuse (no ordinary-agent fallback).
+// Historical roles are portable profile metadata, not Coordinator launch authority.
 export const PROFILE_ROLES=Object.freeze(['firstmate']);
 export function profileRole(key,...sources){if(key==='terminal')return null;for(const s of sources)if(s&&typeof s==='object'&&s.firstmate===true)return 'firstmate';return null;}
-// A role is a list of ordinary profiles, kept by the plugin that owns the role (Settings ›
-// Plugins). A profile in it stays an ordinary profile: the menus list it under Profiles,
-// launched plainly, and again under the role's own heading, launched with the role.
-// The role list ignores the + menu visibility switch: being in the list is the choice.
-// A role's list has its own order (Settings › Plugins › its page), kept apart from the + menu's
-// Profiles order: `order` is roleOrder(machine, role); profiles not in it follow in their usual order.
+// Preserve the legacy role order independently of + visibility and ordinary order.
 export const roleProfiles=(items,role,order=[])=>{const listed=items.filter(p=>p.key!=='terminal'&&p.role===role),rank=p=>{const at=order.indexOf(p.key);return at<0?order.length+listed.indexOf(p):at;};return[...listed].sort((a,b)=>rank(a)-rank(b));};
 export const plainProfile=p=>p.role?{...p,role:null}:p;
-// What a launch list shows (+ menu, Start page): the profiles shown in +, and any in a role whose
-// plugin is on (`roles`), since that role's pill on the row is how it is started.
-export const launchList=(items,roles=[])=>items.filter(p=>p.show||(p.key!=='terminal'&&roles.includes(p.role)));
+// Legacy role flags never force an otherwise hidden row into + or Start.
+export const launchList=items=>items.filter(p=>p.show);
 export function setProfileRole(machine,key,role,on){if(!PROFILE_ROLES.includes(role)||key==='terminal'||!safeKey(key))throw Error('Invalid profile role');updateProfile(machine,key,{[role]:on===true});}
 export function roleOrder(machine,role){const order=profileConfig(machine).roleOrder?.[role];return Array.isArray(order)?order.filter(safeKey):[];}
 export function setRoleOrder(machine,role,keys){if(!PROFILE_ROLES.includes(role)||!Array.isArray(keys))throw Error('Invalid profile role');save(machine,c=>{c.roleOrder={...(c.roleOrder&&typeof c.roleOrder==='object'&&!Array.isArray(c.roleOrder)?c.roleOrder:{}),[role]:[...new Set(keys.filter(safeKey))].slice(0,200)};});}
-// Before role lists, a role meant a second copy of a profile made only to carry it ("a1"
-// plus "a1 · Crew"). A copy whose command and arguments equal another profile's is folded
-// into that profile: the role moves to it and the copy goes. A copy with no such twin stays,
-// as an ordinary profile in the role's list. Returns true when the saved config changed.
-export function mergeRoleCopies(machine,items){
- const c=profileConfig(machine),same=(a,b)=>executableKey(a.command)===executableKey(b.command)&&JSON.stringify(a.configuredArgs??[])===JSON.stringify(b.configuredArgs??[]);
- const copies=items.filter(p=>p.custom&&p.role&&c.custom.find(e=>e.key===p.key)?.[p.role]===true);
- const moves=copies.map(copy=>({copy,twin:items.find(p=>p!==copy&&p.key!=='terminal'&&!copies.includes(p)&&same(p,copy))})).filter(m=>m.twin);
- if(!moves.length)return false;
- save(machine,next=>{for(const{copy,twin}of moves){
-  next.overrides[twin.key]={...(next.overrides[twin.key]??{}),[copy.role]:true};
-  next.custom=next.custom.filter(e=>e.key!==copy.key);delete next.overrides[copy.key];next.order=next.order.filter(k=>k!==copy.key);
- }});
- return true;
-}
 export function profileConfig(machine){const value=shared(profileKey(machine));return value&&typeof value==='object'&&!Array.isArray(value)?{...value,overrides:value.overrides&&typeof value.overrides==='object'&&!Array.isArray(value.overrides)?value.overrides:{},custom:Array.isArray(value.custom)?value.custom:[],order:Array.isArray(value.order)?value.order.filter(safeKey):[]}:{version:1,overrides:{},custom:[],order:[]};}
 function save(machine,change){const current=profileConfig(machine);if(current.version&&current.version!==1)throw Error('Unsupported profile version');const next=JSON.parse(JSON.stringify(current));next.version=1;change(next);setShared(profileKey(machine),next);}
 export function updateProfile(machine,key,patch){if(!safeKey(key))throw Error('Invalid profile');save(machine,c=>{c.overrides??={};c.overrides[key]={...(c.overrides[key]??{}),...patch};});}
@@ -182,7 +159,30 @@ export function selectTerminalShell(machine,shell){if(shell&&(!Array.isArray(she
 const cacheKey=machine=>`custom.profile-catalog:${JSON.stringify(machine??null)}`;
 const CACHE_MS=60000,pending=new Map(),retryAfter=new Map();
 function catalog(machine){const c=shared(cacheKey(machine));return c?.policy===4&&Array.isArray(c.native)&&c.probes&&typeof c.probes==='object'?c:null;}
-function commandList(items){return items.filter(p=>p.run).map(p=>({key:p.key,command:p.command}));}
+// Probe common CLI installations even without a configured profile. These are
+// discovery hints, not a support list. Native and custom CLI names also qualify.
+const cliNames=new Map([['a1','a1'],['claude','Claude Code'],['codex','Codex'],['pi','Pi'],['opencode','OpenCode'],['copilot','Copilot']]);
+function commandList(items){
+ const commands=items.filter(p=>p.run).map(p=>({key:p.key,command:p.command}));
+ for(const command of cliNames.keys())if(!commands.some(p=>p.command===command))commands.push({key:`cli:${command}`,command});
+ return commands;
+}
+export async function installedProfiles(machine,refresh=false){
+ const config=JSON.stringify(profileConfig(machine));
+ const items=await (refresh?loadProfiles(machine):warmProfiles(machine)), data=catalog(machine);
+ if(!data||retryAfter.has(cacheKey(machine))||config!==JSON.stringify(profileConfig(machine)))throw Error('Profiles changed. Refresh.');
+ const agents=new Set([...cliNames.keys(),...data.native.filter(p=>p.key!=='terminal').map(p=>exeName(p.run?.[0]))]);
+ const found=new Map();
+ function add(command){
+  const id=exeName(command);
+  if(!agents.has(id)||!/^[a-z0-9][a-z0-9_.+-]{0,79}$/.test(id)||/^(?:bash|sh|zsh|fish|cmd|powershell|pwsh|node|env|wsl)$/.test(id))return;
+  found.set(id,cliNames.get(id)??id);
+ }
+ for(const p of items)if(p.key!=='terminal'&&p.available===true)add(p.command);
+ for(const p of data.native)if(p.installed&&p.key!=='terminal')add(p.run?.[0]);
+ for(const p of Object.values(data.probes))if(p.found&&cliNames.has(p.command))add(p.command);
+ return [...found];
+}
 function fromCatalog(machine,c){
  const items=composeProfiles(machine,c.native).map(p=>{
   if(!p.run)return p;
@@ -207,7 +207,7 @@ export function warmProfiles(machine){
  return loadProfiles(machine);
 }
 export function loadProfiles(machine){
- const key=cacheKey(machine);let config=JSON.stringify(profileConfig(machine));
+ const key=cacheKey(machine),config=JSON.stringify(profileConfig(machine));
  const existing=pending.get(key);if(existing?.config===config)return existing.promise;
  const job={config,promise:null};
  job.promise=(async()=>{
@@ -215,8 +215,6 @@ export function loadProfiles(machine){
    const native=await knownAgents({on:machine??null,current:()=>JSON.stringify(profileConfig(machine))===config});
    // A settings edit while detection was running invalidates that whole result.
    if(JSON.stringify(profileConfig(machine))!==config)return cachedProfiles(machine);
-   // Our own one-time migration is not such an edit: carry on with what it saved.
-   if(mergeRoleCopies(machine,composeProfiles(machine,native)))config=job.config=JSON.stringify(profileConfig(machine));
    const items=composeProfiles(machine,native),commands=commandList(items);
    const source=await readTextFile(`${appHome()}/mods/custom-new-menu/discovery.cjs`);
    if(!source)throw Error('Profile discovery unavailable');

@@ -10,7 +10,12 @@ async function fixture() {
  const state={'custom.plugins':{crew:{enabled:true,settings:{[SETTING]:true}}},'custom.spaces.preferences':{version:1,connectFleetToCoordinator:false}},calls=[],jobs=[];
  const modes=new Map([['C:/fixture/default','combined']]),readFailures=new Set();
  const host={checking:()=>false,shared:k=>state[k],setShared:(k,v)=>state[k]=v,notify(){},machines:()=>[{name:null,layout:'ready'}],spaces:()=>groups,panes:()=>[],terminals:()=>[],
-  exec:async (name,args)=>{assert.equal(name,'node');assert.ok(args.includes('--capabilities'));return {code:64};}, // pre-contract Crew
+  exec:async (name,args)=>{
+   assert.equal(name,'node');const row={harness:'pi',provider:'demo',model:'test',status:'next'};
+   const data=args.includes('--capabilities')?{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']}:
+     args.includes('read')?{policy:{coordinatorLaunch:{preferred:row}}}:{mode:'managed',running:{state:'inactive'},choiceToken:'b'.repeat(64),next:0,candidates:[row]};
+   return {code:0,stdout:JSON.stringify({root:'C:/fixture/default',folder:'C:/fixture/default/coordinator',reply:{version:1,ok:true,revision:'a'.repeat(64),...data}})};
+  },
   hc:async args=>{
    if(args[0]==='ls')return {code:0,stdout:'{"terminals":[]}'};
    assert.equal(args[0],'exec');assert.ok(!args.includes('--on'),'This fixture has local homes only');
@@ -71,7 +76,7 @@ test('successful existing-home inspection feeds policy without attachment',async
 });
 test('successful coordinator preparation observes the actual Crew home',async()=>{
  const f=await fixture();
- const launch=await f.api.crew.prepareCoordinatorLaunch({machine:null,argv:['a1'],setting:()=>''});
+ const launch=await f.api.crew.prepareCoordinatorLaunch({machine:null,presentChoice:()=>true,setting:()=>''});
  assert.equal(launch.cwd.replaceAll('\\','/'),'C:/fixture/default/coordinator');
  assert.ok(Object.values(f.board()?.targets??{}).some(t=>t.home==='C:/fixture/default'),'Successful preparation must feed the read-only home observation, not strip a guessed cwd suffix');
 });

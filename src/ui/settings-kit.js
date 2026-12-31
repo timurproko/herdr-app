@@ -257,10 +257,10 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
   // Compact, the choice is a row button: Add's size, so it reads as something to click.
   // Compact keeps the standard dropdown look (the Settings machine picker's) and only fits its label.
   // Compact keeps the standard look and spans the header's Check and badge columns.
-  if (compact) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).flex_none();
+  if (compact && !fit) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).flex_none();
   // Inside a list row it is a row button's size, so it fits the line.
   // It spans the header's Check and badge columns (80 + 10 + 72), from Check's left edge.
-  if (row) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).h(KIT.actionHeight).px(8).gap(6).text_size(12);
+  if (row && !fit) trigger.w(KIT.action + 10 + KIT.badge).min_w(KIT.action + 10 + KIT.badge).max_w(KIT.action + 10 + KIT.badge).h(KIT.actionHeight).px(8).gap(6).text_size(12);
   if (fit) trigger.w_full().min_w(0).max_w_full().h(compact ? KIT.actionHeight : U.field).gap(4).px(compact ? KIT.compactPadding : 10).text_size(compact ? U.meta : U.font);
   if (row) trigger.track_focus(row.trigger).tab_index(0)
     .when(row.quiet, e => e.bg('#00000000').border_color('#00000000').text_color(t.muted))
@@ -287,6 +287,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
       cx.stop_propagation(); cx.notify();
     }))
     .when(fit, e => e.id(`${id}-options`).max_h(280).overflow_y_scroll())
+    .when(fit && row?.keyboard, e => e.on_size_change(()=>focus?.focus()))
     .children(options.map(([v, text], index) => menuRow(t, { id: `${id}-${fit ? index : v}`, label: text, onClick: (_e, cx) => onSelect(v, cx),
       highlighted: Boolean(row?.keyboard && row.index === index),
       onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },

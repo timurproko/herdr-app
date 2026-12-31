@@ -1,11 +1,9 @@
-// Crew: installs
-// the `crew` tool on a machine and stands behind a profile's "Run as crew coordinator". The
+// Crew: installs the `crew` tool and prepares the dedicated Coordinator action. The
 // tool is a small Node program from the crew repository (its own repository; it began in a fork of Firstmate) that lets one coordinator agent hand
 // work to worker agents through herdr-core; everything of it lives under ~/.crew on that
 // machine (tool/, home/, worktrees/). Checks and installs run on the chosen machine through
 // `hc exec`. The launch gate prepares the coordinator (crew home as cwd, `crew` on PATH,
-// identity labels) or refuses with the reason; the only thing it ever writes is the crew
-// home itself, the first time.
+// identity labels) or refuses with the reason. Home setup is a separate explicit action.
 import { hc, shared, setShared, panes, terminals, layout, pluginMod, nodeRequirement } from '../api.js';
 import { refreshFleets, fleetContexts, fleetWitnessMachines, fleetPullContext, fleetPaintPullContext, fleetPullPresentations, fleetColorAllowed, fleetLinks, fleetPendingLinks, invalidateFleet, knownFleetHomes } from './fleet.js';
 import { fleetError, fleetGeneration } from './fleet-diagnostics.js';
@@ -909,50 +907,7 @@ const PROJECTS = Object.freeze({
   },
 });
 
-// --- Crew profiles ---------------------------------------------------------------
-// Which profiles start a coordinator, and in what order, is the `profiles` setting below: a
-// page in Settings listing the machine's profiles with a switch and arrows each. They then show
-// under Crew in the + menu and on the Start page, and still under Profiles as themselves.
-
-// --- Claude accounts on a machine -------------------------------------------------
-// The saved accounts of the account switcher on that machine, read with its own `list`.
-// Output: helper=<1 or empty>, then its lines ("1. name@example.com  (Org, plan)").
-// Read-only; no token file is opened here.
-export const claudeAccountsScript = () => [
-  "$ErrorActionPreference = 'Stop'",
-  "$helper = Join-Path $env:USERPROFILE '.claude\\plugins-local\\account-switcher\\bin\\session-dir.js'",
-  "if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { 'helper='; exit 0 }",
-  "'helper=1'",
-  '& node $helper list',
-  'exit 0',
-].join('\n');
-// { helper, accounts: [{ email, label }] } from that output. An account is shown by its email
-// alone: the organisation and plan the switcher prints after it are left out.
-export function parseClaudeAccounts(stdout) {
-  const lines = String(stdout ?? '').split(/\r?\n/).map(l => l.trim());
-  const accounts = [];
-  for (const line of lines) {
-    const m = line.match(/^\d+\.\s+(\S+@\S+)(?:\s+\((.*)\))?$/);
-    if (m && CLAUDE_ACCOUNT.test(m[1]) && !accounts.some(a => a.email === m[1])) accounts.push({ email: m[1], label: m[1] });
-  }
-  return { helper: lines.includes('helper=1'), accounts };
-}
-// The list is also kept in shared state per machine, so the Settings dropdown can draw it
-// without asking the machine on every frame. Names and organisation labels only.
-const ACCOUNTS_KEY = 'custom.crew.claude-accounts';
 const machineKey = machine => machine ?? '';
-export const knownClaudeAccounts = machine => {
-  const list = shared(ACCOUNTS_KEY)?.[machineKey(machine)];
-  return Array.isArray(list) ? list.filter(o => Array.isArray(o) && CLAUDE_ACCOUNT.test(o[0] ?? '')).map(([email]) => [email, email]) : [];
-};
-const claudeAccounts = cx => once(cx, 'claude-accounts', async () => {
-  if (!(await platform(cx)).windows) return { helper: false, accounts: [] };
-  const r = await ps(cx, claudeAccountsScript(), CHECK_TIMEOUT, true);
-  if (r.code !== 0) return { helper: false, accounts: [], error: tail(r.stderr) || `Exited with ${r.code}.` };
-  const list = parseClaudeAccounts(r.stdout);
-  setShared(ACCOUNTS_KEY, { ...(shared(ACCOUNTS_KEY) ?? {}), [machineKey(machineOf(cx))]: list.accounts.map(a => [a.email, a.label]) });
-  return list;
-});
 
 // --- pooled working copies: the shared delivery workflow's one machine setting ------------
 // Whether task copies on a machine come from the treehouse pool is decided by the shared
@@ -990,13 +945,9 @@ const pooledCopies = cx => once(cx, 'pooled-copies', async () => {
   return seen;
 });
 
-// --- Run as crew coordinator: the profile-role gate -----------------------------
+// --- Dedicated managed Coordinator gate --------------------------------------
 
 export const ROLE_LABEL = Object.freeze({ home: 'custom.crew.home', profile: 'custom.crew.profile', version: 'custom.crew.version' });
-// Agents that can coordinate: anything the tool can also start as a worker.
-export const COORDINATORS = /^(?:a1|pi|claude)(?:\.exe|\.cmd|\.bat)?$/i;
-// What the account switcher accepts as an account: an email, a prefix of one, or a number.
-export const CLAUDE_ACCOUNT = /^[A-Za-z0-9._@+-]{1,100}$/;
 
 // Live terminals on `machine` (null: this computer) already running as a crew coordinator.
 // `hc ls` lists every machine; addresses of other machines are prefixed `name/`.
@@ -1008,60 +959,28 @@ async function liveCoordinators(machine) {
   return list.filter(t => t.state === 'live' && (machine ? t.address.startsWith(`${machine}/`) : !t.address.includes('/')));
 }
 
-// Prepares one "Run as crew coordinator" launch, or throws the reason it must not start.
-// Context: { machine, space, profile, argv, cwd, token } captured at the click. Returns
-// { cwd, labels, env } for the launch worker. The tool itself keeps the real authority: its
-// `crew start` refuses a second owner whatever this guard saw.
+// The active space, not a profile or the Settings picker, owns this request.
 export async function prepareCoordinatorLaunch(launch) {
-  // The coordinator runs on the profile's own machine, whichever that is: crew is checked
-  // there, at this launch. The plugin's Machine setting only chooses whose checklist the
-  // Settings page shows; it does not decide where a coordinator may start.
   const machine = launch.machine ?? null, where = machine ?? 'this computer';
   const cx = Object.assign(Object.create(launch), { setting: key => key === 'machine' ? machine : launch.setting?.(key) });
-  const command = Array.isArray(cx.argv) ? String(cx.argv[0] ?? '') : '';
-  if (!COORDINATORS.test(command.split(/[\\/]/).at(-1) ?? '')) throw new Error('Run as crew coordinator supports the a1, pi and claude commands. Set the profile’s Command to one of them (or its full path), or remove it from Settings › Plugins › Crew › Profiles.');
   const m = await machineState(cx);
   if (!m.ready) throw new Error(m.detail || 'Machine not connected.');
-  let probe = await crewProbe(cx, false);
-  if (probe.unsupported) throw new Error(`Run as crew coordinator currently supports Windows machines only; ${where} is not one.`);
+  const probe = await crewProbe(cx, false);
+  if (probe.unsupported) throw new Error(`Coordinator currently supports Windows machines only; ${where} is not one.`);
   if (probe.error) throw new Error(`Could not inspect the crew tool on ${where}: ${probe.error}`);
   if (!probe.tool) throw new Error(`The crew tool is not installed on ${where}. Install it in Settings › Plugins › Crew, then retry.`);
   if (!probe.root || !probe.path) throw new Error(`Could not read the environment the core hands to programs on ${where}.`);
   const labels = { [ROLE_LABEL.home]: '1', ...(probe.version ? { [ROLE_LABEL.version]: `${probe.version}${probe.revision ? `+${probe.revision}` : ''}`.slice(0, 60) } : {}) };
-  if (typeof cx.profile === 'string' && cx.profile) labels[ROLE_LABEL.profile] = cx.profile.slice(0, 100);
   const env = { PATH: `${winPath(probe.tool)};${probe.path}` };
   // A labelled terminal can be just the shell left after `crew end`. Only
   // the managed plan and Crew's final admission can identify its owner.
   const client = modelClient(machine, () => cx.isCurrent?.() !== false);
   const managed = await client.startPlan(cx.presentChoice);
-  if (managed) {
+  if(managed.harness){
+    labels[ROLE_LABEL.profile]=managed.harness;
     observeWorkerHome(machine,client.home.replaceAll('\\','/'));
-    return {cwd:client.folder, labels, env, managed};
   }
-  const owners = await liveCoordinators(machine);
-  if (owners.length) throw new Error(`A crew coordinator is already running on ${where} (${owners.map(t => t.address).join(', ')}). Open that tab instead of starting another.`);
-  // The tool says where its home is (creating or moving it first when that is due). A tool
-  // from before `crew home` existed cannot answer: its existing home is used where it is.
-  const asked = await ps(cx, crewInitScript(), 30);
-  const answered = asked.code === 0 && /^[A-Za-z]:[\\/]/.test(lastLine(asked.stdout)) ? winPath(lastLine(asked.stdout)) : '';
-  if (!answered && !probe.home) throw new Error(`Could not create the crew home on ${where}: ${tail(asked.stderr || asked.stdout) || `exit ${asked.code}`}. Update the crew tool in Settings › Plugins › Crew, then retry.`);
-  const homeFolder = answered || `${winPath(probe.root)}\\${probe.legacy ? probe.old || 'home' : 'coordinator'}`;
-  // Legacy initialization may have moved the home. Observe it for worker spaces.
-  try {
-    const seen = await powershell(machine, workerSpaceScript(crewCommandPrelude(), {kind:'discover',cwd:homeFolder}), {timeout:CHECK_TIMEOUT,read:true});
-    if (seen.code === 0 && typeof json(seen.stdout)?.home === 'string') {
-      observeWorkerHome(machine,json(seen.stdout).home);
-    }
-  } catch { /* An observation is not legacy launch authority. */ }
-  // CREW_CLAUDE_ACCOUNT reaches the tool through the coordinator's shell; it then starts
-  // Claude Code workers through the account switcher's launcher as that account.
-  // The chosen one when it is still saved there, else the first saved account (what the
-  // Settings list shows when nothing was chosen); none when the machine has no switcher.
-  const saved = (await claudeAccounts(cx)).accounts.map(a => a.email);
-  const stored = String(cx.setting?.('claudeAccount') ?? '').trim();
-  const account = saved.includes(stored) ? stored : saved[0] ?? '';
-  if (account) env.CREW_CLAUDE_ACCOUNT = account;
-  return { cwd: homeFolder, labels, env };
+  return {cwd:client.folder,labels,env,managed};
 }
 
 // What crew runs in a space: 'coordinator' when one of its tabs holds a live terminal that a
@@ -1094,14 +1013,7 @@ export default {
     { key: WORKER_SPACE_SETTING, type: 'toggle', hidden: true, default: false },
     // Shown at the top of Requirements: it is where everything in that list is checked and installed.
     { key: 'machine', type: 'machine', place: 'requirements', default: null, label: 'Machine' },
-    // A dropdown of the accounts saved on that machine (read each time the requirements are
-    // checked). Nothing stored means the first one, which is what the list then shows.
-    // A page of the machine's profiles: which start a coordinator (role `firstmate`). Settings ›
-    // Profiles links to it with `addLabel`.
-    { key: 'profiles', type: 'profiles', role: 'firstmate', label: 'Profiles', title: 'Crew profiles', addLabel: 'Add a crew profile',
-      about: 'Which profiles can start a crew coordinator: Start Crew on their row in + and on the Start page.' },
-    { key: 'claudeAccount', type: 'select', default: '', label: 'Claude account', about: 'The saved account Claude Code workers start as.',
-      empty: 'No saved accounts on this machine', options: cx => knownClaudeAccounts(cx.setting('machine') ?? null) },
+    { key: models.section, type: 'navigation', label: models.label },
     // Lives on the machine, not in this plugin's saved settings: shown where treehouse is
     // installed, read with every requirements check and changed through `delivery pool`.
     { key: 'pooledCopies', type: 'toggle', default: false, label: 'Treehouse (pooled working copies)',
@@ -1124,10 +1036,7 @@ export default {
     { id: 'crew', updates: true, updateReceipt: readCrewUpdateReceipt, label: 'Crew tool', about: `A clone of ${CREW_SOURCE.url} in ~/.crew/core on that machine.`,
       check: reachable(async cx => {
         const p = await crewProbe(cx, true);
-        if (!cx.updateCheck) {
-          await claudeAccounts(cx).catch(() => null); // refreshes the Settings dropdown
-          await pooledCopies(cx).catch(() => null);
-        }
+        if (!cx.updateCheck) await pooledCopies(cx).catch(() => null);
         if (p.unsupported) return { status: 'recommended', fix: null, detail: UNSUPPORTED };
         if (p.error) return { status: 'error', detail: p.error };
         if (!p.tool) return { status: 'missing', update: false, detail: 'Not installed.' };
@@ -1143,8 +1052,8 @@ export default {
         const p = await crewProbe(cx, false);
         if (p.unsupported) return { status: 'recommended', fix: null, detail: UNSUPPORTED };
         if (p.error) return { status: 'error', detail: p.error };
-        if (p.home) return { status: 'ready', detail: p.legacy ? `${winPath(p.root)}\\${p.old || 'home'} (unpacked into ${winPath(p.root)} at the next launch)` : winPath(p.root) };
-        return p.tool ? { status: 'missing', detail: 'Not created yet. It is also created at the first coordinator launch.' }
+        if (p.home) return { status: 'ready', detail: p.legacy ? `${winPath(p.root)}\\${p.old || 'home'} (legacy home; check Crew setup before starting)` : winPath(p.root) };
+        return p.tool ? { status: 'missing', detail: 'Create the Crew home here before starting Coordinator.' }
           : { status: 'missing', fix: null, detail: 'Install the crew tool first.' };
       }),
       fix: { label: 'Create', async run(cx) {
@@ -1175,7 +1084,6 @@ export default {
       : display.some(c=>fleetLinks(c).some(link=>link.child===space.id)) ? 'worker' : crewInSpace(space);
     return kind ? [{ label: 'Crew', tooltip: kind === 'coordinator' ? 'Crew coordinator' : 'Crew worker' }] : [];
   },
-  // Required moment behind a profile's role: prepare the launch or refuse. The role id stays
-  // `firstmate` (saved profiles carry it); what it starts is a crew coordinator.
-  gates: { 'profile.role.firstmate': prepareCoordinatorLaunch },
+  // Only a managed plan can authorize the dedicated Coordinator action.
+  gates: { 'crew.coordinator': prepareCoordinatorLaunch },
 };

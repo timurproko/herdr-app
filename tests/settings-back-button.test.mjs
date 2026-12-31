@@ -36,7 +36,7 @@ const values = {
   U: { field: 32, control: 28, icon: 16, smallIcon: 14, font: 13, meta: 12, gap: 8, radius: 6, rowGap: 2 },
   DIALOG_SCROLL: { inset: 8, gutter: 8 },
   liveTheme: () => ({}), updates: () => ({ app: {}, core: {} }), window: () => ({ platform: 'windows' }),
-  props: () => ({section:initialSection}), shared: () => undefined, spaces:()=>[],
+  props: () => ({section:initialSection,intelligenceMachine:'repair-peer'}), shared: () => undefined, spaces:()=>[],
   InputState:{new:()=>({on(){}})},
   dialogSurface: (_t, el) => el,
   dialogHeader: (_t, title, close, tools) => element().id('dialog-header').child(title).child(tools),
@@ -149,7 +149,7 @@ const h=await formsHarness({exec:async(_name,args)=>{
 h.registry.setPluginEnabled(h.registry.pluginById('crew'),true);
 for(const target of [null,'crew']){
   const page=new main.namespace.default();
-  Object.assign(page,{section:'plugins',heading:view.heading,toggle:view.toggle,button:view.button,handle:view.handle});
+  Object.assign(page,{section:'plugins',settingsMachine:target?'pc2':null,heading:view.heading,toggle:view.toggle,button:view.button,handle:view.handle});
   pluginUI.initPlugins(page,h.cx,target);
   const parent=page.render(h.cx), settingsOpen=!!page.pluginOpen['crew-settings'];
   if(!target){
@@ -162,9 +162,10 @@ for(const target of [null,'crew']){
   assert.ok(find(card,'st-plugin-crew-settings-toggle'));assert.ok(find(card,'st-plugin-crew-projects-toggle'));
   assert.equal(item.attrs.accessibility_label[0],'Intelligence');
   assert.ok(nodes(item).some(n=>n.asset==='mods/custom-settings/brain.svg'));
-  assert.equal(page.modelPage,null);item.attrs.on_click[0]({},h.cx);
+  const link=find(card,'st-plugin-crew-intelligence');assert.ok(link);
+  assert.equal(page.modelPage,null);(target?link:item).attrs.on_click[0]({},h.cx);
   const child=page.render(h.cx),session=page.modelPage;
-  assert.ok(session.current());assert.equal(page.section,'intelligence');assert.equal(page.pluginTextPage,null);
+  assert.ok(session.current());assert.equal(session.machine,target?'pc2':null);assert.equal(page.section,'intelligence');assert.equal(page.pluginTextPage,null);
   assert.ok(!find(child,'st-plugin-text-back')&&!find(child,'st-plugin-back'));
   assert.ok(nodes(find(child,'st-body')).some(n=>n.kids.includes('Crew Intelligence')));
   assert.notEqual(scrollOf(child,'st-body'),scroll);
@@ -198,5 +199,6 @@ for(const enabled of [true,false]){
   direct.init({}, {...h.cx,timer:{every(){}},spawn(){}});
   assert.equal(direct.section,enabled?'intelligence':'look');assert.equal(!!direct.modelPage,enabled);
   assert.equal(direct.pluginTextPage,null);
+  if(enabled)assert.equal(direct.modelPage.machine,'repair-peer');
 }
 console.log('PASS: shared parent-section header component derives destination/accessibility labels, preserves geometry and supports click/Escape navigation');

@@ -8,15 +8,16 @@ import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
-export function openModels(view,cx,plugin,def) {
+export function openModels(view,cx,plugin,def,installed) {
   if (view.pluginClosed || view.section!==def.section || !pluginEnabled(plugin)) return;
   const machine = view.settingsMachine ?? null;
   const current = () => view.modelPage === page && !view.pluginClosed && view.section === def.section &&
     (view.settingsMachine ?? null) === machine && pluginEnabled(plugin);
-  const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current),busy:false,start:{},
+  const page = view.modelPage = {view,def,machine,current,session:def.open(machine,current,installed),busy:false,start:{},
     scroll:view.settingsPageScroll?.newPage(),
+    fieldFocus:{'model-login':cx.focus_handle(),'model-reason':cx.focus_handle(),'model-profile':cx.focus_handle()},
     menuFocus:cx.focus_handle(),pickerFocus:cx.focus_handle(),dialogFocus:cx.focus_handle(),gripFocus:cx.focus_handle(),
-    switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def); },
+    switchMachine(next) { if (view.modelPage === page && (view.settingsMachine ?? null) !== machine) openModels(view,next,plugin,def,installed); },
     overlay(t){return editor(t,page);},
     cardSurface(t,surface){
       const {cards,session}=page, keys=session.cardOrder;
@@ -38,7 +39,12 @@ export function openModels(view,cx,plugin,def) {
       else return false;
       cx.notify();return true;
     },
-    refresh(cx){if(!page.dialog)page.run(cx,()=>page.session.refresh());},
+    refresh(cx,manual=true){
+      if(page.dialog||page.busy||!current())return;
+      page.run(cx,()=>page.session.refresh(manual));
+      // Do not hold editing or the page spinner on native CLI detection.
+      cx.spawn(async cx=>{if(current()){await page.session.discover(manual);if(current())cx.notify();}});
+    },
     run(cx,fn){
       if(!current()||page.busy)return;
       page.cards.reset();page.drag.reset();page.menu=null;page.busy=true;page.error=page.notice=null;
@@ -56,7 +62,7 @@ export function openModels(view,cx,plugin,def) {
     }};
   page.cards=reorder(page,'list',{key:'cards',platform:view.modelPlatform});
   page.drag=reorder(page,'list',{cancel:'reset',platform:view.modelPlatform});
-  page.refresh(cx);
+  page.refresh(cx,false);
 }
 
 const card = t => v_flex().w_full().flex_none().gap(U.gap).p(settingsCardInset()).rounded(8).border_1().border_color(t.border);
@@ -68,7 +74,7 @@ const batch=16, visibleRules=2;
 // Align from the right: Default effort / Add model / grip sit above Effort / Floor / grip.
 const columnGap=U.gap, actionInset=U.insetControl+columnGap;
 const accountWidth=156, effortWidth=98, addWidth=92;
-const afterEffort=columnGap+addWidth+actionInset;
+const profileWidth=addWidth+actionInset;
 const columns=()=>line().gap(columnGap);
 const accountColumn=(cell,narrow)=>narrow?cell.flex_1():cell.w(accountWidth).flex_none();
 const effortColumn=cell=>cell.w(effortWidth).flex_none();
@@ -79,16 +85,19 @@ function coordinator(t,p) {
     select(t,p,'model-primary',d.fields[0][0],[],null,null,{compact:true,caption:d.fields[0][1],
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
-    select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
+    select(t,p,'model-reason','Effort',s.efforts(pref?.harness,true,pref),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
+    select(t,p,'model-profile','Profile',s.profiles??[],pref?.harness,v=>s.setProfile(v),{compact:true,disabled:!pref||pref==='auto'||s.discovering,caption:d.fields[3][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
     .when(i===0,e=>e.flex_1())
     .when(i===1,e=>accountColumn(e,p.narrow))
     .when(i===2,e=>p.narrow?e.flex_1():effortColumn(e))
+    .when(i===3,e=>p.narrow?e.flex_1():e.w(profileWidth).flex_none())
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).id('model-coordinator')
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
-    .child(columns().when(!p.narrow,e=>e.pr(afterEffort).child(fields[0].mr(actionInset)))
-      .child(fields[1]).child(fields[2]));
+    .child(columns().when(!p.narrow,e=>e.child(fields[0].mr(actionInset)))
+      .child(fields[1]).child(fields[2]).when(!p.narrow,e=>e.child(fields[3])))
+    .when(p.narrow,e=>e.child(columns().child(fields[3])));
 }
 
 function destination(element,p,gi,i,t,empty=false){
@@ -253,7 +262,7 @@ export function modelLists(view,t,cx) {
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
-    .children([...new Set([p.notice,d.warning,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
+    .children([...new Set([p.notice,d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));

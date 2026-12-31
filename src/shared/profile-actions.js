@@ -1,34 +1,47 @@
-// One launch path for the + menu and the empty-space suggestions.
+// The + menu and Start submit jobs. Only Tabs prepares and dispatches them.
 import { spaces, run, shared, setShared } from './host.js';
 import { composeProfiles } from './profiles.js';
 import { spaceStartFolder } from './directory.js';
-export function pendingSpaceProfile(spaceId, machine) {
-  return (shared('custom.profile-launches') ?? []).find(j => j.space === spaceId && j.machine === machine && j.expiresAt > Date.now() && ['queued', 'starting'].includes(j.phase));
+const queue='custom.profile-launches';
+const pending=j=>j.expiresAt>Date.now() && ['queued','starting'].includes(j.phase);
+const blocksCoordinator=(job,spaceId)=>job.kind==='coordinator'||job.role==='firstmate'||job.space===spaceId;
+export function pendingSpaceProfile(spaceId,machine,coordinator=false){
+  return (shared(queue)??[]).find(j=>j.machine===machine && pending(j) &&
+    (coordinator?blocksCoordinator(j,spaceId):j.space===spaceId));
 }
-export function launchSpaceProfile(profile, spaceId, machine) {
-  const space = spaces().find(s => s.active && s.id === spaceId && (s.machine ?? null) === machine);
-  if ((spaceId ? !space : spaces().some(s => s.active)) || profile.available !== true) return;
-  // The folder inherited from the selected tab, except a crew worker's copy (its repository's
-  // primary checkout, else home): a new tab never starts inside a worker's copy.
-  const folder = space ? spaceStartFolder(space) : null;
-  if (profile.key === 'terminal') {
-    run('tab.new', { ...(folder ? { folder } : {}), ...(space ? { space: space.id } : {}), ...(profile.run ? { argv: profile.run } : {}) });
+export function coordinatorKey(e){
+  const m=e.modifiers??{};
+  return e.key==='c' && !m.control && !m.platform && !m.alt && !m.shift && !m.function &&
+    !e.repeat && !e.is_held && !e.held && !e.is_repeat && !e.is_composing;
+}
+function enqueue(space,machine,request){
+  const jobs=(shared(queue)??[]).filter(j=>j.expiresAt>Date.now());
+  const active=jobs.filter(pending), spaceId=space?.id??null;
+  const originTab=space?.tabs.find(t=>t.active)?.id??null;
+  if(active.length>=20)return;
+  if(request.kind==='coordinator'){
+    if(active.some(j=>j.machine===machine&&blocksCoordinator(j,spaceId)))return;
+  }else if(request.role&&active.some(j=>j.role===request.role&&j.machine===machine))return;
+  else if(active.some(j=>j.machine===machine&&j.space===spaceId&&j.originTab===originTab&&j.profile===request.profile&&
+    (j.role??null)===request.role))return;
+  const terminal=composeProfiles(machine,[]).find(p=>p.key==='terminal');
+  setShared(queue,[...jobs,{
+    token:`${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,phase:'queued',expiresAt:Date.now()+60000,
+    machine,space:spaceId,originTab,shell:terminal?.run??[],...request,
+  }]);
+}
+export function launchCoordinator(spaceId,machine){
+  const space=spaces().find(s=>s.active&&s.id===spaceId&&(s.machine??null)===machine);
+  if(space)enqueue(space,machine,{kind:'coordinator',name:'Coordinator'});
+}
+export function launchSpaceProfile(profile,spaceId,machine){
+  const space=spaces().find(s=>s.active&&s.id===spaceId&&(s.machine??null)===machine);
+  if((spaceId?!space:spaces().some(s=>s.active))||profile.available!==true)return;
+  const folder=space?spaceStartFolder(space):null;
+  if(profile.key==='terminal'){
+    run('tab.new',{...(folder?{folder}:{}),...(space?{space:space.id}:{}),...(profile.run?{argv:profile.run}:{})});
     return;
   }
-  const jobs = (shared('custom.profile-launches') ?? []).filter(j => j.expiresAt > Date.now());
-  if (jobs.filter(j => j.phase === 'queued' || j.phase === 'starting').length >= 20) return;
-  const origin = space?.tabs.find(t => t.active), terminal = composeProfiles(machine, []).find(p => p.key === 'terminal');
-  // The same profile can be launched plainly and with its role (Profiles and the role's own
-  // heading list it twice); those are two different launches.
-  const role = profile.role ?? null;
-  if (jobs.some(j => j.space === (space?.id ?? null) && j.machine === machine && j.originTab === (origin?.id ?? null) && j.profile === profile.key && (j.role ?? null) === role && ['queued', 'starting'].includes(j.phase))) return;
-  // A role launch is one at a time per machine: repeated clicks, two windows or two
-  // marked profiles cannot queue a second coordinator while one is still starting.
-  if (role && jobs.some(j => j.role === role && j.machine === machine && ['queued', 'starting'].includes(j.phase))) return;
-  setShared('custom.profile-launches', [...jobs, {
-    token: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, phase: 'queued', expiresAt: Date.now() + 60000,
-    machine, space: space?.id ?? null, originTab: origin?.id ?? null, name: profile.name, profile: profile.key, role,
-    argv: profile.command ? [profile.command, ...(profile.configuredArgs ?? profile.run?.slice(1) ?? [])] : profile.run,
-    shell: terminal?.run ?? [], cwd: folder ?? null,
-  }]);
+  enqueue(space,machine,{name:profile.name,profile:profile.key,role:profile.role??null,cwd:folder??null,
+    argv:profile.command?[profile.command,...(profile.configuredArgs??profile.run?.slice(1)??[])]:profile.run});
 }

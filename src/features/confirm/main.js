@@ -78,8 +78,8 @@ export default class Confirm extends View {
   render() {
     const t = theme(), p = props() ?? {};
     if (p.action === 'start-crew') return confirmDialog(t, {id:'confirm-start-crew', focus:this.handle,
-      title:p.changed ? 'Crew’s choice changed. Start this one?' : 'Start Crew with this backup?',
-      body:p.detail, confirm:'Start Crew', onCancel:() => this.answerStart(p,false), onConfirm:() => this.answerStart(p,true)});
+      title:p.changed ? 'Crew’s choice changed. Start this one?' : p.auto ? 'Start this Coordinator from the plan?' : 'Start Coordinator with this backup?',
+      body:p.detail, confirm:'Start Coordinator', onCancel:() => this.answerStart(p,false), onConfirm:() => this.answerStart(p,true)});
     if (p.action === 'reboot') return this.renderReboot(t, p);
     return dialogSurface(t, v_flex()).id('custom-confirm').overflow_hidden().track_focus(this.handle)
       .on_key_down((e, cx) => {

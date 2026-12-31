@@ -151,13 +151,28 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Crew Intelligence
 
-Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
-when the Crew plugin is enabled. While refreshing, the Settings header’s Refresh
+With Crew enabled, open **Settings → Intelligence** after Usage in the sidebar,
+or **Settings → Plugins → Crew → Settings → Intelligence** above Treehouse.
+Both open the same page on the selected machine. Choose the coordinator’s profile
+and account there, not in Plugins or the ordinary profile editor.
+While refreshing, the Settings header’s Refresh
 icon spins without adding a loading line above the cards. The cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
-page does not refresh model discovery.
-The Coordinator card contains Model, Account and Effort. Skipped choices and
+page does not refresh model discovery. Use the header’s **Refresh** to ask Crew
+for fresh model lists, including coordinator-only CLIs on newer Crew. A failed
+listing keeps the last reported list. Intelligence warns when Crew omits models
+from a long list. CLI detection runs separately so other
+settings remain usable while installed profiles are being checked.
+The Coordinator card contains Model, Account, Effort and **Profile**, in that
+order. Profile lists each installed agent CLI on this machine once, even if hidden
+in +. It does not import profile arguments. Every model in Crew’s coordinator
+catalog is offered. A provider and a CLI with the same name are not interchangeable:
+Claude through Copilot is distinct from Claude Code. Model changes retain a compatible
+profile, fill a sole match in the draft or ask you to choose. Effort follows the
+model and CLI. Apply explains incompatible choices; only Apply saves the chosen CLI
+for that Crew home. If a saved profile or login disappears, replace it or restore
+it and refresh. Skipped choices and
 blocked-choice messages appear below the card. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. For Coordinator or replacement,
@@ -170,9 +185,9 @@ Search only filters Crew’s catalog, grouped by provider. You can’t add a mod
 by typing its ID. If nothing matches, you’ll see **No matching models**.
 Previously saved models outside the catalog still appear in your settings,
 where you can replace or remove them. **Cancel** makes no change.
-The Coordinator picker offers models only. A saved **Profile settings** or
-**Auto** still appears in the field and stays in effect until you change it.
-Auto uses Crew’s saved backups. Intelligence no longer edits them. If Crew
+The Coordinator picker offers models only. A saved **Profile settings** still
+appears until configured. Saved **Auto** shows **From plan** in Profile and
+uses Crew’s saved backups until you choose a model. Intelligence no longer edits them. If Crew
 rejects a launch preview for unusable Claude accounts, Apply previews again
 without Claude Auto backups. It omits missing accounts only if Crew still
 rejects them. If Auto has no usable choices, pick a model. Worker edits
@@ -209,13 +224,18 @@ lists and rules to their opening values, not the coordinator or overrides.
 Crew still makes its normal backup on Apply. An older Crew
 without the contract shows just an update message.
 
-**Start Crew** in **+** and on the Start page uses the saved choice on the
-profile’s machine. One click shows the first eligible saved model and account
-and starts it. If Crew needs a backup or the choice changes, review the new
-choice and confirm first. A managed start opens a new conversation without the
-profile’s prompts, login flags or resume arguments. If startup is uncertain,
-check the terminal before trying again. Ordinary profiles, older Crew and homes
-using **Profile settings** keep their existing launch behavior.
+With Crew enabled, choose **Coordinator** above Terminal in **+** or on the Start
+page, or press **C** while either has focus. This uses the active space’s machine.
+The saved model, CLI, account and effort appear before a new conversation starts.
+**Auto**, a saved backup or a changed choice needs confirmation. If no saved choice
+works, Intelligence opens on that machine for repair. If startup is uncertain,
+check the terminal before trying again.
+
+Set up the home under **Plugins → Crew** and update older Crew first. For homes
+using **Profile settings**, choose a model and profile in Intelligence and Apply.
+Coordinator never creates a home or runs profile arguments. Returning to an older
+Herdr does not undo a saved Crew policy. Ordinary profile launches still work
+independently, and existing profile flags and login preferences are left in place.
 
 ## Crew project delivery kinds
 
@@ -279,33 +299,6 @@ registry, sidebar title/switcher, and pin controller compose the enabled panels;
 Git has no Files asset or code dependency. Stable `custom-files`, `custom-changes`
 and stack IDs preserve existing tabs/layouts. This remains a private customization,
 not a Herdr native change.
-
-## Run a profile as the Firstmate coordinator
-
-In **Settings → Profiles**, add or edit an ordinary agent profile and turn on **Run as
-Firstmate**. The command stays the literal `a1` (or its full path) with its literal
-arguments; the role is profile metadata bound to the profile's stable key, so renaming
-or reordering keeps it and unticking removes it. A small `Firstmate` pill marks such
-profiles in the list, the **+** menu and the Start page. Turning the role on or off
-affects future launches only.
-
-Launching a marked profile is a required moment, not an optional tweak: the Tabs
-controller asks the Firstmate plugin's `profile.role.firstmate` gate to prepare the
-launch, and any refusal ends the job with the reason (plugin off, folder not chosen,
-profile on a different machine than the configured clone, not the full A1 executable,
-machine disconnected, folder not a repository root, a live coordinator already labelled
-for that home, or an unreadable clone revision). A refused launch never falls back to
-an ordinary A1 session. When prepared, the agent starts with the clone as its working
-directory and carries `custom.firstmate.home/path/revision[/dirty]` and
-`custom.profile.role` labels from birth; nothing is typed into the terminal, installed,
-pulled, fixed or unlocked. The gate only reads (`hc machine ls`, label-filtered
-`hc ls`, `git rev-parse`/`status`). Firstmate's own session lock remains the
-authority once the agent runs; the plugin's live-owner check is a duplicate-click guard,
-not an ownership claim, and the labels report what started, not that the coordinator is
-ready. Ordinary profiles produce exactly the same launch request as before.
-
-The role is a portable preference (`firstmate: true|false` on the profile) and is
-exported/imported with other profile settings; launch jobs, labels and tokens are not.
 
 ## Profile editing and removal
 
@@ -1444,18 +1437,16 @@ startup-profile execution and the transient first-space terminal.
   Its pane header shows a checkered racing flag before **Start**, matching the robot
   glyph's size, stroke and color. The space's folder appears after **Start**, using
   the same muted, truncated label and full-path tooltip as agent/terminal headers;
-  empty spaces use their remembered last directory. The content contains only a compact **Terminal**
+  empty spaces use their remembered last directory. The content contains a compact **Terminal**
   icon row and exposed profiles with their program icons, matching the **+** menu,
   grouped in a softly rounded card with a faint outline and barely tinted background:
   no large heading, content icon or Edit profiles action. Manage profiles through
-  **+ → Edit profiles** or Settings. While the Crew plugin is on, the profiles added in
-  **Settings › Plugins › Crew › Profiles** offer a **Start Crew** action, as in **+**.
-  The action starts a coordinator; the profile row launches the profile as itself. Crew profiles have no copy of their own in Settings ›
-  Profiles. Hidden profiles stay out; unavailable choices
+  **+ → Edit profiles** or Settings. With Crew on, **Coordinator** appears above
+  Terminal without taking a profile number. Hidden profiles stay out; unavailable choices
   remain visible but ignore clicks. Pending launches also ignore clicks without
   dimming text/icons, adding an “Opening…” line, or shifting content.
   The tab bar's **+** stays available. Both launch paths use
-  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-models)
+  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-intelligence)
   uses Crew’s chosen command instead of the profile’s arguments.
 
 Empty spaces remember the last observed live working directory, including remote

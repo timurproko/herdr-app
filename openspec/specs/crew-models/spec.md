@@ -7,7 +7,7 @@ Let people inspect and safely change the next coordinator and worker model choic
 ## Requirements
 
 ### Requirement: Read the selected home's saved settings
-Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator heading and its card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
+Settings → Intelligence SHALL use the selected machine's existing absolute home and Crew's v1 commands exclusively for policy. Opening SHALL be passive. The shared Settings header, navigation, controls and spacing SHALL frame the plain Coordinator heading and its card above Workers, with usable narrow layouts and a draft-only Apply/Discard footer.
 
 #### Scenario: Immediate, read-only first paint
 - **WHEN** Intelligence opens before fresh data arrives
@@ -27,7 +27,12 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 #### Scenario: Open the renamed page
 - **WHEN** a person opens Intelligence from the Settings sidebar
 - **THEN** the top-level entry and its accessible name are Intelligence, with the matching outline brain icon after Usage and before Plugins, and the page title is Crew Intelligence
-- **AND** the page opens directly without a Plugins back action, the Crew plugin card no longer offers Intelligence and directions point to Settings → Intelligence without migrating saved settings
+- **AND** the page opens directly without a Plugins back action or migration of saved settings
+
+#### Scenario: Open from the Crew card
+- **WHEN** a person views Plugins → Crew and follows Intelligence
+- **THEN** a single standard navigation row with a right chevron occupies the former Profiles slot above Treehouse and opens the same top-level page for the selected Settings machine
+- **AND** the Crew Profiles row, role toggle page, Add a crew profile link and plugin Claude account selector are absent, without removing ordinary Profiles, saved role flags, order or login data
 
 #### Scenario: Crew plugin availability
 - **WHEN** the Crew plugin is missing or disabled
@@ -49,7 +54,7 @@ Settings → Intelligence SHALL use the selected machine's existing absolute hom
 - **THEN** the saved preference, effort, global lists and rules remain accessible, including unlisted choices, with saved row order preserved within each list; card order is presentation-only
 - **AND** saved coordinator backups remain in Crew without a list or editor in Intelligence
 - **AND** no effective fallback, current session, fixture or guessed default replaces saved values
-- **AND** opening neither writes nor refreshes discovery, signs in, starts work or creates a home
+- **AND** opening neither writes nor refreshes Crew discovery, signs in, starts work or creates a home
 
 #### Scenario: Empty or legacy setup
 - **WHEN** Crew reports missing policy, no managed launch or inherited levels
@@ -77,16 +82,16 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **WHEN** launch edits are pending or the saved plan is blocked
 - **THEN** pending Coordinator edits show Apply and Discard without “Apply to update the next start.” or any replacement line or gap in the card or footer
 - **AND** required account and invalid draft messages remain visible; without pending Coordinator edits an account requirement prompts account selection and other unusable choices prompt review
-- **AND** skipped reasons and actionable notices remain available outside the three-field card, without presenting the fallback list or directing the person to a removed editor
+- **AND** skipped reasons and actionable notices remain available outside the four-field card, without presenting the fallback list or directing the person to a removed editor
 
 #### Scenario: Compact coordinator controls
 - **WHEN** the Coordinator section is displayed
 - **THEN** Coordinator and Workers have matching plain headings, accessible names, alignment and spacing above their cards, without a Coordinator icon
-- **AND** the Coordinator heading remains outside its card, which frames only Model, Account and Effort with the same border, radius, background and padding as a worker tier at every width
-- **AND** all three fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
+- **AND** the Coordinator heading remains outside its card, which frames only Model, Account, Effort and Profile in that order with the same border, radius, background and padding as a worker tier at every width
+- **AND** all four fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
 - **AND** the Model heading and field border start at the left content edge of the card at every width
-- **AND** at wide widths Model, Account and Effort match the left edges and widths of their worker columns, and Effort also aligns with Default effort in the worker card headers
-- **AND** at narrow widths Model fills the card content width; Account and Effort evenly split the next line with the shared gap and no worker gutter
+- **AND** at standard widths all four fields share one row; Model, Account and Effort match the left edges and widths of their worker columns, Effort aligns with Default effort, and Profile fills the space above Floor and its grip
+- **AND** only at narrow widths Model fills the card content width, Account and Effort evenly split the next line with the shared gap and no worker gutter, and Profile fills the last line
 - **AND** there is no Fallback order row, divider, summary, Edit order pencil, reserved vertical space or fallback editor, even with cached data or saved backups
 
 #### Scenario: Choose a coordinator model
@@ -97,11 +102,12 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 #### Scenario: Saved coordinator mode
 - **WHEN** the saved choice uses the profile or automatic fallback order
 - **THEN** the Model field reads “Profile settings” or “Auto” respectively, with no model substituted or draft created
-- **AND** opening and dismissing the picker or applying worker-only changes leaves that mode and its launch behavior intact
+- **AND** Auto shows “From plan” in Profile until a specific model is chosen; Profile settings requires setup before a Coordinator start
+- **AND** opening and dismissing the picker or applying worker-only changes leaves the saved launch policy intact
 
 #### Scenario: Exact accounts and ordered backups
 - **WHEN** selecting a coordinator model, changing its account or setting effort with saved backups present
-- **THEN** Claude requires an explicitly selected saved account and never offers account Auto, while provider-managed choices cannot pin a login
+- **THEN** Claude Code requires an explicitly selected saved account and never offers account Auto, while provider-managed choices cannot pin a login
 - **AND** saved model Auto shows “Automatic” for Account, follows Crew’s order and leaves effort Auto independent; no caption or remedy references the removed list
 - **AND** Herdr validates only the visible Coordinator choice; hidden backups never disable Apply or change on worker-only edits
 
@@ -241,17 +247,17 @@ Each draft SHALL retain its machine, home and original source revision. Apply SH
 - **AND** the page provides no Original setup, conversion or restore controls and does not modify stored backups or receipts or suppress Crew’s normal backup on Apply
 
 ### Requirement: One choice per provider and model
-All model selection surfaces SHALL present a consistent provider and readable model name without a runner label or selector. Each eligible provider and model pair SHALL appear once in a choice list even when multiple agents can run it. The saved dispatch configuration SHALL retain the required agent information.
+All model selection surfaces SHALL present a consistent provider and readable model name without a runner suffix or embedded runner selector. Each eligible provider and model pair SHALL appear once in a choice list even when multiple agents can run it. The separate Coordinator Profile field SHALL identify the launch CLI. The saved dispatch configuration SHALL retain the required agent information.
 
 #### Scenario: Consistent model captions
 - **WHEN** a person sees the Coordinator field, worker rows, Add model, Not in use, model editing or move dialogs, skipped-choice notices or a launch choice confirmation
-- **THEN** the same provider and model use the same readable naming, with no agent suffix or runner in tooltips or accessible names
-- **AND** provider or model branding such as Claude remains visible, and account, effort and skipped-choice information remain distinct from the model name
+- **THEN** the same provider and model use the same readable naming, with no agent suffix or runner in model tooltips or model accessible names
+- **AND** provider or model branding such as Claude remains visible, and Profile, account, effort and skipped-choice information remain distinct from the model name
 
 #### Scenario: Multiple eligible runners
 - **WHEN** more than one agent can run the same provider and model
 - **THEN** search, paging and filtering still yield a single choice, and searching by hidden agent or qualified ID does not change its execution default
-- **AND** only eligible variants participate for that caller, existing bindings survive unchanged, and new choices use the applicable default without asking for an agent
+- **AND** only eligible variants participate for that caller, existing bindings survive unchanged, new worker choices use the applicable default without asking for an agent, and Coordinator retains all compatible variants for Profile
 - **AND** separate saved rows, accounts, list order and fallback positions are never silently merged, removed or reassigned
 
 #### Scenario: Compact unused model chips
@@ -388,3 +394,50 @@ A worker row SHALL start a drag only from its trailing six-dot grip. Its Model f
 #### Scenario: Drag from the grip
 - **WHEN** a person drags a row grip past the threshold onto another position or list
 - **THEN** the row moves there, or is copied with Alt held
+
+### Requirement: Installed coordinator profiles and model compatibility
+Profile SHALL list all installed agent CLIs detected on the selected machine once each, independently of Crew support. Compatibility SHALL come from Crew for the exact provider, model and harness, not a local support list. Only Apply SHALL save a chosen harness as `preferred.harness` through the existing revision-bound launch edit for that home.
+
+#### Scenario: Installed is not the same as supported
+- **WHEN** installed CLIs include hidden profiles, several profiles for the same CLI and a CLI not yet supported by Crew
+- **THEN** each installed CLI is selectable once, including the hidden and unsupported ones, without Terminal, custom arguments or uninstalled entries
+- **AND** a provider name alone does not establish that its namesake CLI is installed or compatible
+
+#### Scenario: Separate coordinator and worker catalogs
+- **WHEN** Crew supplies `coordinatorHarnesses` and `coordinatorModels`
+- **THEN** Coordinator offers every model reported per CLI without additional Herdr filtering, keeping every exact variant for Profile compatibility and supported efforts; worker choices, defaults and Not in use continue using only `harnesses` and `models`
+- **AND** this full coordinator catalog takes precedence over legacy alias suppression; the selectable model is not a promise that Crew will accept the chosen profile on Apply
+- **AND** Copilot's `github-copilot/claude-opus-5.5` and Claude Code's `claude-opus-5-5` remain distinct choices with distinct login rules, never aliases
+
+#### Scenario: Prior managed catalog
+- **WHEN** an older managed Crew omits both coordinator fields
+- **THEN** its existing catalog and coordinator support verdicts still supply Claude Code, a1 and Pi routes, without granting support to other installed CLIs or requiring an update for existing managed routes
+- **AND** a present empty coordinator-only catalog adds no extra routes but leaves the original agents' own coordinator entries intact
+
+#### Scenario: Explicit coordinator discovery
+- **WHEN** a person presses Intelligence Refresh
+- **THEN** Crew is asked for refreshed model listings and unavailable coordinator lists retain their last reported choices with feedback
+- **AND** opening remains passive, installed CLI discovery never blocks unrelated editing, and detection failure is shown as unknown rather than no installed profiles
+- **AND** per-model effort choices take precedence over harness defaults and Crew's effort and unsupported-choice reasons from `coordinatorReasons` are shown safely
+- **AND** positive `coordinatorOmitted` counts or an entire advertised coordinator catalog omitted for space produce a visible partial-list notice without affecting worker choices
+
+#### Scenario: Accept a different model
+- **WHEN** a person accepts a different coordinator model
+- **THEN** a compatible Profile stays selected; otherwise a sole compatible installed CLI fills the draft, multiple matches require a choice and zero matches show No compatible profile with refresh or setup guidance
+- **AND** a valid saved login and supported effort survive, otherwise the new choice requires its applicable login and uses Auto for unsupported effort
+- **AND** all installed CLIs remain in the dropdown and no selection writes policy before Apply
+
+#### Scenario: Apply a profile change
+- **WHEN** a person changes Profile without changing Model and presses Apply
+- **THEN** the exact selected variant is previewed and saved once on success, without a parallel Herdr default, changes to worker bindings or effects on running sessions
+- **AND** if Crew cannot run that combination, Apply explains which profile cannot run which model, retains the draft for correction and neither writes nor substitutes a runner or backup
+- **AND** a newly supported route can succeed on the strength of Crew's answer without expanding a Herdr launch allowlist
+
+#### Scenario: Crew refuses an unsupported coordinator
+- **WHEN** preview or apply returns `unsupported-coordinator` for the chosen route
+- **THEN** the person sees the relevant profile, model and safe reason, including login or effort problems when reported, with no automatic substitution, backup removal or write retry
+
+#### Scenario: Refresh with lost installation or login
+- **WHEN** the saved profile or login disappears or fresh installation evidence is unavailable
+- **THEN** the saved choice remains visible with an appropriate repair or retry message, not a guessed replacement, and unrelated worker editing remains available with valid policy reads
+- **AND** switching machines reloads installation evidence for the selected target without borrowing another machine's choices or accepting late results

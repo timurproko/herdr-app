@@ -146,9 +146,7 @@ psRules = [
   [/git clone|merge --ff-only/, script => { ran2.push('install'); if (crew.installFails) return ran('', 1, crew.installFails); Object.assign(crew, { tool: 'C:\\Users\\u\\.crew\\core\\bin', version: '0.1.0', revision: 'aaaaaaaaaaaa', latest: 'aaaaaaaaaaaa' }); return ran('0.1.0\r\n'); }],
   [/& node \$main home --ensure/, () => { ran2.push('init'); if (!crew.tool) return ran('', 1, 'The crew tool is not installed.'); crew.home = true; return ran('C:/Users/u/.crew/crew\r\n'); }],
   [/'root=' \+ \$root/, () => { ran2.push('probe'); return ran(probeText()); }],
-  [/session-dir\.js/, () => accountsOut === null ? ran('', 1, 'node is broken') : ran(accountsOut)],
 ];
-let accountsOut = 'helper=\r\n';
 table = { 'git --version': ran('git version 2.56.0.windows.2\n'), 'node --version': ran('v24.22.0\n'), 'hc --version': ran('hc 0.1.19\n') };
 const statuses = async () => Object.fromEntries((await r.checkPlugin(plugin)).map(c => [c.id, c]));
 const fix = id => plugin.prerequisites.find(p => p.id === id).fix.run(r.pluginContext(plugin));
@@ -242,37 +240,23 @@ same(plugin.prerequisites.map(p => p.id), ['git', 'node', 'hc', 'crew', 'home',
   assert.ok(hcCalls.filter(a => a[0] === 'exec').every(a => a[1] === '--on' && a[2] === 'pc2'), 'Checks run on the chosen machine');
   ({ table, psRules } = saved);
 }
-same(plugin.settings.map(s => [s.key, s.type, s.place ?? 'settings']), [['showSpaceLabel', 'toggle', 'settings'], ['separateProjectSpaces', 'toggle', 'settings'], ['machine', 'machine', 'requirements'], ['profiles', 'profiles', 'settings'], ['claudeAccount', 'select', 'settings'], ['pooledCopies', 'toggle', 'settings']], 'Complete declaration includes global project-space intent and the unchanged machine-scoped controls');
+same(plugin.settings.map(s => [s.key, s.type, s.place ?? 'settings']), [['showSpaceLabel', 'toggle', 'settings'], ['separateProjectSpaces', 'toggle', 'settings'], ['machine', 'machine', 'requirements'], ['intelligence', 'navigation', 'settings'], ['pooledCopies', 'toggle', 'settings']], 'Complete declaration includes global project-space intent and the unchanged machine-scoped controls');
 const labelSetting=plugin.settings.find(s=>s.key==='showSpaceLabel');assert.equal(labelSetting.hidden,true);assert.equal(labelSetting.default,true);
 const projectSpacesSetting = plugin.settings.find(s => s.key === 'separateProjectSpaces');
 same([projectSpacesSetting.hidden, projectSpacesSetting.default], [true, false], 'Global intent defaults off and is contributed to Spaces, not duplicated in the Plugins card');
-same(plugin.settings.filter(s => !s.hidden).map(s => s.key), ['machine', 'profiles', 'claudeAccount', 'pooledCopies'], 'Intelligence is not a Crew card setting');
+same(plugin.settings.filter(s => !s.hidden).map(s => s.key), ['machine', 'intelligence', 'pooledCopies'], 'Intelligence links to the existing section above Treehouse');
 same([plugin.modelPage.type,plugin.modelPage.section],['modelLists','intelligence']);
 // The switch is live: its value is the machine's, not a saved setting of this plugin.
 const pooledSetting = plugin.settings.find(s => s.key === 'pooledCopies');
 assert.ok(typeof pooledSetting.live.state === 'function' && typeof pooledSetting.live.set === 'function');
 assert.equal(pooledSetting.live.state({ setting: () => 'nowhere' }), null);
 
-// Claude account: a dropdown fed by the account switcher on that machine.
-same(f.parseClaudeAccounts('helper=1\r\n1. me@example.com  (My Team, team)\r\n2. other@example.org  (Someone\'s Organization, max)\r\nnoise\r\n3. bad name@x\r\n1. me@example.com  (dup)\r\n'),
-  { helper: true, accounts: [{ email: 'me@example.com', label: 'me@example.com' }, { email: 'other@example.org', label: 'other@example.org' }] });
-same(f.parseClaudeAccounts('helper=\r\n'), { helper: false, accounts: [] });
-assert.ok(!/credentials|launch\.json|accounts[\\/]/.test(f.claudeAccountsScript()), 'The list comes from the switcher\'s own command; no token file is read');
-// The Settings list is what the last check of that machine found; other machines keep theirs.
-const accountSetting = plugin.settings.find(s => s.key === 'claudeAccount');
-same(r.pluginOptions(plugin, accountSetting), [], 'Nothing is offered before the machine was asked');
+// The old login control and its machine probe are retired, even on a full check.
 await statuses();
-same(r.pluginOptions(plugin, accountSetting), [], 'No account switcher on that machine: nothing to choose');
-accountsOut = 'helper=1\r\n1. me@example.com  (My Team, team)\r\n2. other@example.org  (Org, max)\r\n';
-await statuses();
-same(r.pluginOptions(plugin, accountSetting), [['me@example.com', 'me@example.com'], ['other@example.org', 'other@example.org']]);
-same(f.knownClaudeAccounts(null), [], 'This computer was not asked');
-r.setPluginSetting(plugin, 'claudeAccount', 'other@example.org'); assert.equal(r.pluginSetting(plugin, 'claudeAccount'), 'other@example.org');
-r.setPluginSetting(plugin, 'claudeAccount', 'bad\nvalue'); assert.equal(r.pluginSetting(plugin, 'claudeAccount'), 'other@example.org', 'A select value is one line of text');
-r.setPluginSetting(plugin, 'claudeAccount', '');
+assert.ok(!hcCalls.some(args=>/session-dir/.test(args.at(-1))));
+assert.equal(r.pluginSetting(plugin,'claudeAccount'),undefined);
 same(r.pluginOptions(plugin, { options: () => { throw Error('boom'); } }), [], 'A plugin whose list fails offers nothing');
 same(r.pluginOptions(plugin, { options: [['a', 'A'], ['b'], 'x', [1, 'one']] }), [['a', 'A']], 'Only [value, label] text pairs are offered');
-accountsOut = 'helper=\r\n';
 let s = await statuses();
 same([s.git.status, s.node.status, s.hc.status], ['ready', 'ready', 'ready']);
 same([s.crew.status, s.crew.detail, s.crew.update], ['missing', 'Not installed.', false]);
@@ -288,7 +272,7 @@ await assert.rejects(fix('crew'), /Could not clone the crew tool/);
 crew.installFails = null; await fix('crew');
 s = await statuses();
 same([s.crew.status, s.crew.detail, s.crew.update], ['ready', '0.1.0 · aaaaaaaaaaaa', false]);
-same([s.home.status, s.home.detail], ['missing', 'Not created yet. It is also created at the first coordinator launch.']);
+same([s.home.status, s.home.detail], ['missing', 'Create the Crew home here before starting Coordinator.']);
 crew.latest = 'bbbbbbbbbbbb'; s = await statuses();
 same([s.crew.status, s.crew.statusLabel, s.crew.detail, s.crew.fix?.label, s.crew.fix?.statusLabel], ['missing', 'Outdated', '0.1.0 · aaaaaaaaaaaa', 'Update', 'Updating'], 'An available update needs attention and keeps the installed description');
 // Revision evidence and routing are independent for this computer and each remote.
@@ -336,7 +320,7 @@ crew.latest = ''; assert.equal((await statuses()).crew.status, 'ready', 'An unre
 await fix('home'); s = await statuses();
 same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew']);
 crew.legacy = true; s = await statuses();
-same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew\\crew (unpacked into C:\\Users\\u\\.crew at the next launch)'], 'A home at the old place is fine and says what will happen');
+same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew\\crew (legacy home; check Crew setup before starting)'], 'A home at the old place is fine and says what will happen');
 crew.legacy = false;
 // The prominent requirement notice does not introduce a revision-age action gate.
 crew.latest = 'bbbbbbbbbbbb';
@@ -347,8 +331,7 @@ impl.exec = async (command, args) => {
   return {code:64}; // known pre-contract usage response
 };
 for (const machine of [null, 'pc2']) {
-  const launch = await f.prepareCoordinatorLaunch({ machine, argv: ['a1'], setting: () => '' });
-  assert.equal(launch.labels['custom.crew.home'], '1', 'An otherwise valid old installation can still launch');
+  await assert.rejects(f.prepareCoordinatorLaunch({machine,setting:()=>''}),/needs an update/,'An old installation cannot launch a literal agent');
 }
 impl.exec = originalExec;
 crew.latest = '';

@@ -223,25 +223,14 @@ seed();view.pluginChecks.crew.groups.projects={loading:true,target:'projects'};t
 assert.ok(!words(find(tree,'st-plugin-crew-projects-body')).some(w=>/will appear here/.test(w)),'No placeholder line flashes during a check');
 assert.ok(find(tree,`${P}-row-0`));assert.equal(find(tree,`${P}-remove-0`).attrs.disabled[0],true);assert.equal(find(tree,`${P}-add`).attrs.disabled[0],true);
 
-// A dropdown fed by the check (Claude account) shows a loading bar inside until the first
-// check has finished; only then can it say there is nothing to choose.
+// A stored legacy account stays dormant across unrelated saves, even during rechecks.
 {
-  const field='st-plugin-crew-claudeAccount';view.pluginOpen['crew-settings']=true;
-  delete view.pluginChecks.crew;
-  assert.ok(find(find(render(),field),`${field}-loading`),'Before any check: loading, not “no accounts”');
-  seed();view.pluginChecks.crew.loading=true;
-  assert.ok(find(find(render(),field),`${field}-loading`),'While checking: loading');
-  assert.ok(!words(find(render(),field)).includes('No saved accounts on this machine'));
-  seed();
-  assert.equal(find(render(),`${field}-loading`),undefined);
-  assert.ok(words(find(render(),field)).includes('No saved accounts on this machine'),'Checked and none saved: says so');
-  state['custom.crew.claude-accounts']={pc2:[['a@example.org','a@example.org · Team']]};seed();view.pluginChecks.crew.loading=true;
-  assert.equal(find(render(),`${field}-loading`),undefined,'Known accounts stay shown during a re-check');
-  assert.ok(words(find(render(),field)).includes('a@example.org'),'An account is shown by its email alone, whatever label was cached');
-  assert.equal(find(render(),field).attrs.w[0],142,'The field is as wide as its longest choice needs (13 characters)');
-  state['custom.crew.claude-accounts']={pc2:[['a@example.org','x'],['a.much.longer.address.for.someone@organisation.example.org','x']]};
-  assert.equal(find(render(),field).attrs.w[0],360,'…up to a limit');
-  delete state['custom.crew.claude-accounts'];
+  state['custom.plugins'].crew.settings.claudeAccount='old@example.org';
+  registry.setPluginSetting(crew,'showSpaceLabel',false);
+  assert.equal(state['custom.plugins'].crew.settings.claudeAccount,'old@example.org');
+  seed();view.pluginOpen['crew-settings']=true;view.pluginChecks.crew.loading=true;
+  assert.equal(find(render(),'st-plugin-crew-claudeAccount'),undefined);
+  assert.ok(!words(render()).includes('old@example.org'));
 }
 
 // Requirements: closed until opened; Install all sits in the machine row (which names the
@@ -282,37 +271,16 @@ assert.ok(find(tree,`${P}-row-0`));assert.equal(find(tree,`${P}-remove-0`).attrs
   assert.equal(jobs.length,0,'Nothing while an action runs');view.pluginFixing=null;
 }
 
-// Settings › Profiles: a row with › that opens the role's page: the machine's available profiles
-// (and any already in Crew), each with a switch only: no reordering, editing or removing.
+// A navigation row, not a second settings page. Stale callbacks cannot retarget.
 {
-  const roles=[];let asked=[];
-  ui.provideProfiles({list:async m=>{asked.push(m);return [
-    {key:'terminal',name:'Terminal',available:true},
-    {key:'a1',name:'a1',command:'a1',available:true,role:'firstmate'},
-    {key:'claude',name:'Claude Code',command:'claude',available:true,role:null,icon:'icons/claude.svg'},
-    {key:'pi',name:'Pi',command:'pi',available:false,role:null},
-    {key:'gone',name:'Gone',command:'gone',available:false,role:'firstmate'}];},
-    setRole:(m,k,r,on)=>roles.push([m,k,r,on])});
-  seed();view.settingsMachine='pc2';view.pluginOpen['crew-settings']=true;
-  assert.equal(find(render(),'st-plugin-section-crew-profiles'),undefined,'No Profiles section any more');
-  const row=find(render(),'st-plugin-crew-profiles');assert.ok(row,'A Profiles row in Settings');
-  assert.ok(words(row).includes('Profiles'));
-  row.attrs.on_click[0]({},cx);assert.equal(ui.pluginTextOpen(view),true,'It opens the page');assert.equal(ui.pluginTextChanged(view),false,'No Apply/Discard footer');
-  await runJob();assert.deepEqual(asked,['pc2'],'Listed on the header’s machine');
-  let page=ui.pluginTextPage(view,palette);const P2='st-plugin-crew-profiles',keys=()=>find(page,`${P2}-list`).kids.map(k=>k.attrs.id[0].slice(`${P2}-row-`.length));
-  assert.deepEqual(keys(),['a1','claude','gone'],'Available profiles and those already in Crew, in the Profiles order; no Terminal, no unavailable outsiders');
-  assert.equal(find(page,`${P2}-toggle-a1`).attrs.pressed[0],true);assert.equal(find(page,`${P2}-toggle-claude`).attrs.pressed[0],false);
-  assert.equal(find(page,`${P2}-up-claude`),undefined,'No reorder arrows');
-  assert.ok(!words(page).some(w=>/Edit|Remove/.test(w)),'No edit or remove');
-  find(page,`${P2}-toggle-claude`).attrs.on_click[0]({},cx);
-  assert.deepEqual(roles.splice(0),[['pc2','claude','firstmate',true]]);
-  page=ui.pluginTextPage(view,palette);assert.equal(find(page,`${P2}-toggle-claude`).attrs.pressed[0],true,'The switch follows at once');
-  // Settings › Profiles links here: its Add a crew profile button comes from this setting's addLabel.
-  assert.equal(JSON.stringify(ui.roleLinks().map(l=>[l.plugin.id,l.def.key,l.def.addLabel])),JSON.stringify([['crew','profiles','Add a crew profile']]));
-  ui.closePluginTextPage(view);assert.equal(ui.pluginTextOpen(view),false);assert.equal(view.rolePage,null);
-  ui.openRoleLink(view,cx,ui.roleLinks()[0]);assert.equal(ui.pluginTextOpen(view),true,'The link opens the same page');await runJob();
-  ui.closePluginTextPage(view);
-  ui.provideProfiles(null);
+  seed();view.section='plugins';view.settingsMachine='pc2';view.pluginOpen['crew-settings']=true;
+  const visited=[];view.navigateSection=id=>visited.push([id,view.settingsMachine]);
+  const row=find(render(),'st-plugin-crew-intelligence');assert.ok(words(row).includes('Intelligence'));
+  assert.equal(find(render(),'st-plugin-crew-profiles'),undefined);
+  view.pluginTextPage={plugin:'crew',key:'profiles'};assert.equal(ui.pluginTextOpen(view),false);ui.closePluginTextPage(view);
+  row.attrs.on_click[0]({},cx);view.settingsMachine=null;row.attrs.on_click[0]({},cx);view.settingsMachine='pc2';
+  registry.setPluginEnabled(crew,false);row.attrs.on_click[0]({},cx);registry.setPluginEnabled(crew,true);
+  assert.deepEqual(visited,[['intelligence','pc2']]);
 }
 
 // The cards reorder like Usage's (the shared reorder.js card): press a card, drag, release.

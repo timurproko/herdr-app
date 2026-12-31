@@ -1,6 +1,6 @@
 // Opt-in Windows native proof of the shared menu-trigger pattern: trigger-to-menu gap,
 // content-sized width, same-trigger close, outside/Escape close, non-overlap, the collapsed
-// rail's centre axis and the + menu's Start Crew states. Production renderers and native
+// rail's centre axis and the + menu's Coordinator states. Production renderers and native
 // Popover; synthetic spaces/agents/profiles only. No terminals, credentials or live reads.
 // HERDR_APP_BIN=<verified-0.1.18-exe> node tests/features/menu-trigger-native.mjs --run --zoom 1|1.3 [--rail] --output <outside>
 import assert from 'node:assert/strict';
@@ -66,11 +66,12 @@ for(const mod of fs.readdirSync(path.join(home,'mods'))){
   const ui=path.join(dir,'ui.js');fs.writeFileSync(ui,fs.readFileSync(ui,'utf8').replace("from './host.js';\n","from './native-host.js';\n"));
  }
 }
-// The real + renderer with a fixed catalog (one Crew-role profile) and no discovery/launch work.
-fs.renameSync(path.join(home,'mods/custom-tabs/new-tab-menu.js'),path.join(home,'mods/custom-tabs/new-tab-production.js'));
+// The real + renderer with a fixed catalog and no discovery/launch work.
+put('mods/custom-tabs/new-tab-production.js',fs.readFileSync(path.join(home,'mods/custom-tabs/new-tab-menu.js'),'utf8')
+ .replaceAll("pluginGateReady('crew.coordinator')",'true').replace('launchCoordinator(this.space,this.machine)','void 0'));
 put('mods/custom-tabs/new-tab-menu.js',`import NewMenu from './new-tab-production.js';import {setShared} from './native-host.js';import {menuFootprint} from './ui.js';
-export default class Fixture extends NewMenu{init(_p,cx){this.space='s1';this.machine=null;this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true,role:'firstmate'}];this.menuHeight=menuFootprint(7,{headings:1,gaps:9})+34;this.handle=cx.focus_handle();this.handle.focus();}
-roles(){return ['firstmate'];}activeSpace(){return {id:'s1'};}scopeValid(){return true;}launch(){setShared('fixture.launch',Date.now());}
+export default class Fixture extends NewMenu{init(_p,cx){this.space='s1';this.machine=null;this.items=[{key:'terminal',name:'Terminal',available:true,show:true},{key:'a1',name:'a1',available:true,show:true},{key:'claude',name:'Claude Code',available:true,show:true,role:'firstmate'}];this.coordinator=true;this.pluginRows=[];this.menuHeight=menuFootprint(8,{headings:1,gaps:10})+34;this.handle=cx.focus_handle();this.handle.focus();}
+activeSpace(){return {id:'s1'};}scopeValid(){return true;}launch(){setShared('fixture.launch',Date.now());}
 render(){const view=super.render();return view.on_mouse_move(e=>setShared('fixture.plus-menu',{...e.bounds,at:Date.now()}));}}`);
 if(agentsSpacing){
  const file=path.join(home,'mods/custom-agents/main.js'),source=fs.readFileSync(file,'utf8');
@@ -81,8 +82,8 @@ if(agentsSpacing){
 }
 if(startPage){
  fs.renameSync(path.join(home,'mods/custom-space-start/main.js'),path.join(home,'mods/custom-space-start/start-production.js'));
- put('mods/custom-space-start/main.js',`import Start from './start-production.js';export default class Fixture extends Start{init(p,cx){this.spaceId='s1';this.machine=null;this.handle=cx.focus_handle();this.handle.focus();}render(){this.hoverRow='space-start-profile-claude';return super.render();}roles(){return ['firstmate'];}profileItems(){return [{key:'terminal',name:'Terminal',available:true},{key:'claude',name:'Claude Code',available:true,role:'firstmate'}];}}`);
- put('mods/custom-space-start/profile-actions.js','export const pendingSpaceProfile=()=>null;export const launchSpaceProfile=()=>{throw Error("No launches in native proof");};');
+ put('mods/custom-space-start/main.js',`import Start from './start-production.js';export default class Fixture extends Start{init(p,cx){this.spaceId='s1';this.machine=null;this.handle=cx.focus_handle();this.handle.focus();}coordinator(){return true;}profileItems(){return [{key:'terminal',name:'Terminal',available:true},{key:'claude',name:'Claude Code',available:true,role:'firstmate'}];}}`);
+ put('mods/custom-space-start/profile-actions.js','export const pendingSpaceProfile=()=>null,coordinatorKey=()=>false,launchCoordinator=()=>{};export const launchSpaceProfile=()=>{throw Error("No launches in native proof");};');
 }
 if(updatePage){
  fs.renameSync(path.join(home,'mods/custom-workspace-chrome/host.js'),path.join(home,'mods/custom-workspace-chrome/native-host.js'));
@@ -151,13 +152,12 @@ try{
   await exercise('git-options-popup',ys(40*Z,150*Z).map(y=>[W-26*Z,y]),{name:'git-options'});
   await exercise('git-title-choices-popup',ys(40*Z,80*Z,4).flatMap(y=>[[W-368*Z+20*Z,y],[W-368*Z+40*Z,y]]),{name:'git-title-chevron'});
   await exercise('tab-new-popup',[...Array(40)].map((_,i)=>[side+i*8,20*Z]),{name:'plus'});
-  // Start Crew: row hovered with pointer off the button, pointer on the button, keyboard focus.
+  // Coordinator: one row from the icon through the shortcut, then keyboard focus.
   if(wanted('start-crew')){const b=trig('tab-new-popup')??await discover('tab-new-popup',[...Array(40)].map((_,i)=>[side+i*8,20*Z]));await point(b.x+b.width/2,b.y+b.height/2,'click');await sleep(600);
-  const pm=await findMenu('tab-new-popup',b,'down');const rowY=pm.y+(4+28+2+30+2+28+2+14)*zoom;
-  await point(pm.x+40*zoom,rowY);await sleep(300);capture('start-crew-row-hover-off-button');
+  const pm=await findMenu('tab-new-popup',b,'down');const rowY=pm.y+(4+14)*zoom;
+  await point(pm.x+40*zoom,rowY);await sleep(300);capture('coordinator-row-hover');
   const plusMenu=snapshot()['fixture.plus-menu'];receipt.plusMenu=plusMenu;
-  // The pill sits left of the right-aligned hint column; hover its centre.
-  await point(pm.x+pm.width-75*zoom,rowY);await sleep(300);capture('start-crew-button-hover');
+  await point(pm.x+pm.width-20*zoom,rowY);await sleep(300);capture('coordinator-hint-hover');
   await point(pm.x+pm.width+40*zoom,pm.y+pm.height+40*zoom);await sleep(300);
   for(let i=1;i<=6;i++){await point(pm.x+pm.width+40*zoom,pm.y+pm.height+40*zoom,'key',9);await sleep(250);capture('start-crew-keyboard-tab-'+i);}
   await point(viewport.width*0.55,viewport.height*0.85,'key',27);}

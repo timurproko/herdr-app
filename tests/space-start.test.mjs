@@ -36,13 +36,21 @@ const mocks = {
   './profiles.js': { cachedProfiles: () => items, composeProfiles: () => items, warmProfiles: async () => items, PROFILE_ROLES: ['firstmate'],
     launchList: (list, roles = []) => list.filter(p => p.show || (p.key !== 'terminal' && roles.includes(p.role))), plainProfile: p => p.role ? { ...p, role: null } : p },
   './settings-kit.js': { badge: element },
-  './plugins.js': { pluginEvent() {}, pluginSettingsRows: () => [], pluginGateReady: name => { assert.equal(name, 'profile.role.firstmate'); return crewOn; } },
+  './plugins.js': { pluginEvent() {}, pluginSettingsRows: () => [], pluginGateReady: name => { assert.equal(name, 'crew.coordinator'); return crewOn; } },
   './directory.js': { spaceStartFolder: s => { assert.equal(s.id, 'pc2/project'); return 'D:/Work/a project'; }, warmSpaceStartFolder: async s => { assert.equal(s.id, 'pc2/project'); } },
 };
+let dismissed=0;
+Object.assign(mocks['./host.js'],{closeOverlay:()=>dismissed++});
+Object.assign(mocks['./ui.js'],{menuSurface:(_,el)=>el,menuFootprint:realUi(element).menuFootprint,MENU:realUi(element).MENU});
+Object.assign(mocks['./plugins.js'],{pluginMenuItems:()=>[]});
+Object.assign(mocks['./directory.js'],{spaceDirectory:()=>({})});
+Object.assign(mocks['./profiles.js'],{loadProfiles:async()=>items});
+Object.assign(mocks,{'./space-actions.js':{requestSpaceStart(){}},'./settings-dialog.js':{openSettings(){}},'./modal-layout.js':{divider:element},
+  './shell-switch.js':{ShellSwitch:class{}},'./panel-switch.js':{PanelSwitch:class{}}});
 const context = vm.createContext({}), cache = new Map();
 async function load(name) {
   if (cache.has(name)) return cache.get(name);
-  const file = name === 'start' ? 'src/features/space-start/main.js' : name === 'settings' ? 'src/features/settings/spaces-ui.js' : 'src/shared/' + name.slice(2);
+  const file = name==='menu'?'src/features/new-menu/main.js':name === 'start' ? 'src/features/space-start/main.js' : name === 'settings' ? 'src/features/settings/spaces-ui.js' : 'src/shared/' + name.slice(2);
   const module = mocks[name] ? new vm.SyntheticModule(Object.keys(mocks[name]), function() { for (const [key, value] of Object.entries(mocks[name])) this.setExport(key, value); }, { context })
     : new vm.SourceTextModule(fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8'), { context });
   cache.set(name, module); await module.link(load); return module;
@@ -108,31 +116,38 @@ assert.equal(job.space, 'pc2/project'); assert.equal(job.machine, 'pc2'); assert
 assert.equal(JSON.stringify(job.argv), JSON.stringify(['a1', '--test']));
 assert.equal(JSON.stringify(job.shell), JSON.stringify(['bash', '--login']));
 assert.equal(overlays.length, 0, 'Launching from the Start page opens no settings overlay');
-// Crew: one row per profile; a profile in Crew's list carries a Crew pill. The row starts it as
-// itself, the pill starts it as the crew coordinator. Listed even when hidden from + (the pill
-// is reached from the row), and only while the Crew plugin is on.
+// Coordinator is independent of ordinary profile visibility and numbers.
 items.push({ key: 'crewcc', name: 'Claude Code', command: 'claude', configuredArgs: [], show: false, available: true, role: 'firstmate' });
 assert.equal(find(view.render(), 'space-start-profile-crewcc'), undefined, 'Crew plugin off: a hidden crew profile stays hidden');
 state['custom.profile-launches'] = []; // nothing pending, so the rows are live
 crewOn = true; tree = view.render();
 assert.equal(find(tree, 'space-start-firstmate-heading'), undefined, 'No separate Crew heading or duplicate rows');
-let crewRow = find(tree, 'space-start-profile-crewcc'); assert.ok(crewRow, 'Listed under Profiles even when hidden from +');
-// The pill stays mounted (a native Tab target) at zero resting opacity; hovering the row reveals it.
-assert.equal(find(crewRow, 'space-start-firstmate-crewcc')?.attrs.opacity[0], 0, 'The Crew pill stays hidden until the row is hovered');
-crewRow.attrs.on_hover[0](true, cx); tree = view.render(); crewRow = find(tree, 'space-start-profile-crewcc');
-const pill = find(crewRow, 'space-start-firstmate-crewcc'); assert.ok(pill, 'The row carries the Crew pill'); assert.equal(pill.attrs.opacity[0], 1, 'Hovering the row reveals the Crew pill');
-assert.ok(pill.kids.includes('Start Crew'), 'The pill reads Start Crew');
-let stopped = false;
-pill.attrs.on_click[0]({}, { stop_propagation() { stopped = true; } });
-assert.equal(state['custom.profile-launches'].at(-1).role, 'firstmate', 'The pill starts it as the crew coordinator'); assert.ok(stopped, 'The pill’s click is its own');
-state['custom.profile-launches'] = []; tree = view.render();
-assert.equal(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc')?.attrs.opacity[0], 1, 'The pill stays while hovered');
-find(tree, 'space-start-profile-crewcc').attrs.on_click[0]();
-assert.equal(state['custom.profile-launches'].at(-1).role, null, 'The row starts it as itself');
-assert.equal(find(find(tree, 'space-start-profile-a1'), 'space-start-firstmate-a1'), undefined, 'No pill on a profile outside Crew');
-find(tree, 'space-start-profile-crewcc').attrs.on_hover[0](false, cx); tree = view.render();
-assert.equal(find(find(tree, 'space-start-profile-crewcc'), 'space-start-firstmate-crewcc')?.attrs.opacity[0], 0, 'Leaving the row hides the pill');
-items.pop(); crewOn = false; tree = view.render();
+assert.equal(find(tree,'space-start-profile-crewcc'),undefined);
+assert.equal(find(tree,'space-start-content').kids[0].attrs.id[0],'space-start-coordinator');
+assert.ok(!JSON.stringify(tree).includes('Start Crew'));
+const row=find(tree,'space-start-coordinator');assert.match(JSON.stringify(row),/agent.svg.*Coordinator.*"C"/);
+const key=extra=>tree.attrs.on_key_down[0]({key:'c',modifiers:{},...extra},keyCx);
+for(const event of [{modifiers:{control:true}},{modifiers:{shift:true}},{is_held:true},{repeat:true},{is_composing:true}])key(event);
+assert.equal(state['custom.profile-launches'].length,0);
+key();key();row.attrs.on_click[0]();assert.equal(state['custom.profile-launches'].length,1);
+assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
+state['custom.profile-launches']=[];row.attrs.on_key_down[0]({key:'enter',modifiers:{}},keyCx);
+assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
+state['custom.profile-launches']=[];crewOn=false;row.attrs.on_click[0]();key();assert.equal(state['custom.profile-launches'].length,0);
+assert.equal(find(view.render(),'space-start-coordinator'),undefined);
+const menu=await load('menu');await menu.evaluate();
+const popup=()=>{const v=new menu.namespace.default();v.init({},cx);return v.render();};
+const off=popup();assert.equal(find(off,'new-menu-coordinator'),undefined);
+crewOn=true;const plus=popup();assert.equal(plus.kids[0].attrs.id[0],'new-menu-coordinator');assert.equal(plus.kids[1].attrs.id[0],'terminal');
+assert.equal(find(plus,'crewcc'),undefined);assert.equal(plus.attrs.h[0]-off.attrs.h[0],30);
+assert.ok(!JSON.stringify(plus).includes('Start Crew'));
+const press=(key,extra={})=>plus.attrs.on_key_down[0]({key,modifiers:{},...extra},keyCx);
+press('c',{repeat:true});press('c',{modifiers:{alt:true}});assert.equal(dismissed,0);
+press('c');press('c');assert.equal(dismissed,1);assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
+state['custom.profile-launches']=[];press('1');assert.equal(state['custom.profile-launches'][0].profile,'a1');
+state['custom.profile-launches']=[];find(popup(),'new-menu-coordinator').attrs.on_click[0]({},keyCx);assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
+state['custom.profile-launches']=[];crewOn=false;press('c');assert.equal(state['custom.profile-launches'].length,0);
+items.pop(); tree = view.render();
 const before = calls.length, queued = state['custom.profile-launches'].length;
 world[0].active = false;
 find(tree, 'space-start-terminal').attrs.on_click[0](); find(tree, 'space-start-profile-a1').attrs.on_click[0]();
