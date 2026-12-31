@@ -2098,13 +2098,15 @@ No profile startup path writes the core document.
 Intelligence combines two independent reads for the selected machine. Passive
 profile discovery supplies installed executable identities before menu visibility
 and without interpreting role flags or copying profile arguments. Crew's
-`coordinatorHarnesses` and `coordinatorModels` supply the Coordinator catalog,
-efforts and compatibility. The picker offers every reported model, grouping only
+`coordinatorHarnesses` and `coordinatorModels` extend the original agents'
+coordinator catalog, efforts and compatibility. Model efforts override CLI
+defaults. Only explicit Refresh requests fresh model listings; cached machine
+profile discovery completes independently without blocking policy editing. The picker offers every reported model, grouping only
 identical provider/model pairs and retaining their CLI variants. A Copilot Claude
 model is not an alias for a Claude Code model. The worker picker and Not in use
-stay on `harnesses` and `models`. Only an older managed catalog missing both
-new fields uses its prior coordinator verdicts. Empty or malformed new data
-cannot turn worker entries into coordinator routes. Installation is not approval
+stay on `harnesses` and `models`. Older managed catalogs without the new
+fields keep their existing coordinator verdicts. Empty additions introduce
+no new routes and malformed data cannot grant support. Installation is not approval
 to save a combination or launch it.
 
 ### Profile roles (Run as Firstmate)

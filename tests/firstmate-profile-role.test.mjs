@@ -61,7 +61,7 @@ async function load(file, deps, context) {
   assert.equal(again.composeProfiles(null, native).find(x => x.key === key).role, 'firstmate');
 }
 
-// --- 1b. Role lists: profiles join the Crew list by key; old crew-only copies fold into their twins ---
+// --- 1b. Preserve legacy role lists and copies without migrating them on read ---
 {
   const shared = new Map(), ctx = vm.createContext({ sessionStorage: { getItem: () => null, setItem() {} } });
   const host = { shared: k => shared.get(k), setShared: (k, v) => shared.set(k, v), knownAgents: async () => [], readTextFile: async () => '', appHome: () => 'C:/x', exec: async () => ({ code: 1, stdout: '' }) };
@@ -75,29 +75,28 @@ async function load(file, deps, context) {
     { key: 'copy-cc', name: 'Claude Code', command: 'claude', args: [], firstmate: true },
     { key: 'solo', name: 'Solo', command: 'pi', args: ['--x'], firstmate: true },
   ] });
-  assert.equal(p.mergeRoleCopies(null, p.composeProfiles(null, native)), true);
   let items = p.composeProfiles(null, native);
-  same(items.map(x => x.key), ['terminal', 'plain-a1', 'claude', 'solo'], 'Copies with a twin are gone; order of the rest is kept');
-  same(p.roleProfiles(items, 'firstmate').map(x => x.key), ['plain-a1', 'claude', 'solo'], 'The role moved to the twins; a copy without a twin keeps it');
-  assert.equal(items.find(x => x.key === 'claude').show, true, 'Visibility of the twin is untouched');
-  assert.equal(p.mergeRoleCopies(null, items), false, 'Runs once: nothing left to fold');
+  same(items.map(x => x.key), ['terminal', 'plain-a1', 'claude', 'copy-a1', 'copy-cc', 'solo']);
+  same(p.roleProfiles(items, 'firstmate').map(x => x.key), ['copy-a1', 'copy-cc', 'solo']);
+  assert.equal(items.find(x => x.key === 'claude').show, true);
   // The role's own order: kept apart from the Profiles order, applied to its list.
   same(p.roleOrder(null, 'firstmate'), []);
   p.setRoleOrder(null, 'firstmate', ['solo', 'claude', 'solo', 'bad\nkey']);
   same(p.roleOrder(null, 'firstmate'), ['solo', 'claude'], 'Deduplicated, unsafe keys dropped');
-  same(p.roleProfiles(p.composeProfiles(null, native), 'firstmate', p.roleOrder(null, 'firstmate')).map(x => x.key), ['solo', 'claude', 'plain-a1'], 'Ordered ones first, the rest after in their usual order');
-  same(p.composeProfiles(null, native).map(x => x.key), ['terminal', 'plain-a1', 'claude', 'solo'], 'The Profiles order is untouched');
+  same(p.roleProfiles(p.composeProfiles(null, native), 'firstmate', p.roleOrder(null, 'firstmate')).map(x => x.key), ['solo', 'copy-a1', 'copy-cc'], 'Ordered ones first, the rest after in their usual order');
+  same(p.composeProfiles(null, native).map(x => x.key), ['terminal', 'plain-a1', 'claude', 'copy-a1', 'copy-cc', 'solo'], 'The Profiles order is untouched');
   assert.throws(() => p.setRoleOrder(null, 'admin', []), /Invalid profile role/);
   // Add and remove by key; the profile itself stays an ordinary profile.
   p.setProfileRole(null, 'plain-a1', 'firstmate', false);
   items = p.composeProfiles(null, native);
-  same(p.roleProfiles(items, 'firstmate').map(x => x.key), ['claude', 'solo']);
+  same(p.roleProfiles(items, 'firstmate').map(x => x.key), ['copy-a1', 'copy-cc', 'solo']);
   assert.ok(items.some(x => x.key === 'plain-a1'), 'Removing from the role list keeps the profile');
   p.setProfileRole(null, 'plain-a1', 'firstmate', true);
   assert.equal(p.composeProfiles(null, native).find(x => x.key === 'plain-a1').role, 'firstmate');
   assert.throws(() => p.setProfileRole(null, 'terminal', 'firstmate', true), /Invalid profile role/);
   assert.throws(() => p.setProfileRole(null, 'claude', 'admin', true), /Invalid profile role/);
   // Editing a profile in Settings (no role offered) keeps its place in the role list.
+  p.setProfileRole(null, 'claude', 'firstmate', true);
   p.updateProfile(null, 'claude', p.validateProfile('Claude', 'claude', '["--x"]', 'claude'));
   assert.equal(p.composeProfiles(null, native).find(x => x.key === 'claude').role, 'firstmate');
   // One launch list: shown profiles, plus crew ones hidden from + while Crew is on (their pill is on the row).

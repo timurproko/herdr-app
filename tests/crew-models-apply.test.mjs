@@ -5,6 +5,7 @@ import { element, formsHarness, find, words } from './support/plugin-forms.mjs';
 // are synthetic. No real process, home or account is touched.
 const requests=[], handoffs=new Map(), codes=[], backups=['prior-receipt'], previewErrors=[];
 let changed=true, revision=null, version='missing', during, lastPreview, refusePreview=false, failRead=false;
+const routes=[{harness:'a1',provider:'openai-codex',model:'first',coordinator:'supported'}];
 const policy={global:{default:null,roles:{},projects:{},rules:[],levels:{}},coordinators:[],coordinatorLaunch:null};
 const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,expected)=>{
   assert.equal(handoffs.get(path)??null,expected);handoffs.set(path,text);
@@ -23,11 +24,11 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   if(verb==='--capabilities')Object.assign(reply,{capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply'],coordinator:['inspect','plan','launch']});
   if(verb==='read' && failRead)throw Error('interrupted reread');
   if(verb==='read')Object.assign(reply,{policy,projects:[],policyVersion:version});
-  if(verb==='catalog')Object.assign(reply,{accounts:[{accountRef:'saved',availability:'saved',label:'demo'}],models:[],harnesses:[],quota:[]});
+  if(verb==='catalog')Object.assign(reply,{accounts:[{accountRef:'saved',availability:'saved',label:'demo'}],models:routes,harnesses:[],quota:[]});
   if(verb==='inspect')reply.running={state:'inactive'};
   if(verb==='plan')Object.assign(reply,{mode:'legacy',candidates:[]});
   if(verb==='preview'){lastPreview=body;Object.assign(reply,{policy,changed:true});}
-  if(verb==='preview'&&previewErrors.length)Object.assign(reply,{ok:false,error:{code:previewErrors.shift()}});
+  if(verb==='preview'&&previewErrors.length)Object.assign(reply,{ok:false,error:{code:previewErrors.shift(),reason:'Sign in on this machine.'}});
   if(verb==='preview'&&refusePreview)return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:false,error:{code:'invalid-change'}}})};
   assert.notEqual(verb,'restore');assert.ok(!command.includes('--backup'));
   if(verb==='apply'){
@@ -47,6 +48,7 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply})};
 }},null,{'ui.js':'src/ui/ui.js'});
 const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
+ui.provideProfiles({installed:async()=>[['a1','a1'],['codex','Codex'],['pi','Pi']]});
 registry.setPluginEnabled(plugin,true);view.section='intelligence';ui.initPlugins(view,cx);
 async function open(){ui.openModelSection(view,cx,{plugin:'crew',id:view.section});await flush();return view.modelPage;}
 let p=await open();
@@ -102,6 +104,22 @@ for(const preferred of ['auto',savedBackups[0]]){
   assert.deepEqual(lastPreview.changes.map(c=>c.op),['set-list']);
   p.session.setLaunch({effort:'high'});click(footer(),'models-apply');await flush();
   assert.deepEqual(lastPreview.changes,[{op:'set-coordinator-launch',value:{preferred,backups:savedBackups,effort:'high'}}]);
+}
+// An installed CLI is selectable even before Crew advertises the route.
+p.session.setProfile('codex');
+from=requests.length;assert.match(await p.session.publish(),/Codex cannot run Codex First/);
+assert.equal(requests.length,from);assert.equal(p.session.launch.preferred.harness,'codex');
+routes.push({...routes[0],harness:'codex'});await p.session.refresh();
+for(const stage of ['preview','apply','success']){
+  if(stage==='preview')previewErrors.push('unsupported-coordinator');
+  if(stage==='apply')codes.push('unsupported-coordinator');
+  const start=requests.length, message=await p.session.publish();
+  assert.equal(requests[start].body.changes[0].value.preferred.harness,'codex');
+  assert.deepEqual(requests[start].body.changes[0].value.backups,savedBackups);
+  assert.equal(verbs().slice(start).filter(v=>v==='apply').length,stage==='preview'?0:1);
+  if(stage==='preview')assert.match(message,/Sign in on this machine/);
+  if(stage!=='success'){assert.match(message,/Codex cannot run/);assert.equal(p.session.launch.preferred.harness,'codex');}
+  else assert.equal(message,undefined);
 }
 const claude=accountRef=>({harness:'claude',model:'opus',accountRef});
 const mixed=[savedBackups[0],claude('auto'),claude('saved'),claude('gone'),savedBackups[1]];

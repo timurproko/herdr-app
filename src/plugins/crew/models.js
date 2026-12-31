@@ -1,6 +1,6 @@
 import { modelLabel, modelChoices, workerUses } from './model-choices.js';
 import { shared, setShared } from '../api.js';
-import { clearLaunchNames, modelClient, PICK, failure } from './models-command.js';
+import { clearLaunchNames, choiceReason, modelClient, PICK, failure } from './models-command.js';
 import { actions, blank, copy, evidence, identity, launchModel, moveRow, order, workerModel } from './models-draft.js';
 
 // Presentation order only. Draft reads and writes use the stored level key.
@@ -58,6 +58,36 @@ function floorHint(s,profiles,sequence) {
   return `Below-floor choices go last: ${order.join(', then ')}.`;
 }
 
+const named=p=>p&&p!=='auto';
+const variantFor=(s,p)=>s.coordinatorChoices.find(c=>c.key===modelLabel(p).key)?.variants.find(v=>v.harness===p.harness);
+const supported=(s,v)=>v?.coordinator==='supported'&&s.profiles?.some(([id])=>id===v.harness);
+const caption=(s,p)=>modelLabel(p,s.facts.coordinator.names).caption;
+function profileIssue(s,p,reason){
+  if(!named(p))return null;
+  if(s.discovering)return 'Checking installed profiles…';
+  if(!s.profiles)return 'Could not check installed profiles. Try Refresh.';
+  if(s.facts.coordinator.invalid)return 'Could not read the coordinator catalog. Try Refresh.';
+  if(!p.harness)return s.coordinatorChoices.find(c=>c.key===modelLabel(p).key)?.variants.some(v=>supported(s,v))?
+    'Choose a profile.':'No compatible profile. Check setup or try Refresh.';
+  const name=s.profileName(p.harness);
+  if(!s.profiles.some(([id])=>id===p.harness))return `${name} isn’t installed. Choose another profile or reinstall it.`;
+  const variant=variantFor(s,p);
+  if(!reason&&supported(s,variant))return null;
+  const fix=choiceReason(reason??variant?.reason)||'Refresh models or choose another profile or model.';
+  return `${name} cannot run ${caption(s,p)} with these settings. ${fix}`;
+}
+function stageVariant(s,model,harness){
+  const current=s.launch?.preferred, effort=s.launch?.effort??'auto';
+  const {provider}=modelLabel(model);
+  // Preserve the model's exact provider even for an incompatible draft. Never
+  // reinterpret a Copilot Claude ID as a Claude Code ID or submit a partial row.
+  const draft={harness,model:model.model,provider};
+  const variant=variantFor(s,draft), preferred=variant?launchModel(variant):draft;
+  if(variant?.harness==='claude'&&current?.harness==='claude'&&s.accounts.some(a=>a.accountRef===current.accountRef))
+    preferred.accountRef=current.accountRef;
+  s.setLaunch({preferred,effort:!harness||s.efforts(harness,true,preferred).some(([id])=>id===effort)?effort:'auto'});
+}
+
 function project(s) {
   const {plan,saved,catalog} = s.facts, launch = s.launch;
   const preferred = launch?.preferred, scope = s.draft;
@@ -78,7 +108,12 @@ function project(s) {
   const uses=workerUses(groups);
   s.changes=actions(s.base,s.draft,saved.policy.coordinatorLaunch,launch);
   const pending=s.changes.some(c=>c.op==='set-coordinator-launch');
-  const warning=preferred?.harness==='claude' && !s.accounts.some(a=>a.accountRef===preferred.accountRef)?PICK:null;
+  const issue=profileIssue(s,preferred);
+  const accountNeeded=preferred?.harness==='claude' && !s.accounts.some(a=>a.accountRef===preferred.accountRef);
+  const warning=issue??(accountNeeded?PICK:null);
+  const {coordinator}=s.facts;
+  const effortReason=choiceReason(coordinator.harnesses.find(h=>h.harness===preferred?.harness)?.effortReason);
+  const failed=Object.entries(catalog.coordinatorRefresh??{}).filter(([,state])=>state==='unavailable').map(([id])=>s.profileName(id));
   // Crew accepts incomplete stored rules and empty lists. Only validate a
   // required field when the draft will actually submit its containing edit.
   const incomplete=s.changes.some(c=>{
@@ -87,19 +122,22 @@ function project(s) {
     const rule=scope.rules[c.number-1];
     return !rule.when.trim() || !rule.use?.profiles.length;
   });
-  s.invalid=pending && warning ? warning
+  s.invalid=pending && (accountNeeded&&!issue || named(preferred)&&!preferred.harness) ? warning
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
   s.content = {
     heading:'Coordinator', fields:[
-      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto':s.model(preferred)],
+      ['Model', !launch?'Profile settings':preferred==='auto'?'Auto':caption(s,preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'Automatic':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
+      ['Profile', !launch?'Choose model':preferred==='auto'?'From plan':preferred.harness?s.profileName(preferred.harness):'Choose profile'],
     ],
-    warning,
+    warning,effortReason,
+    discovery:failed.length?`Could not refresh models for ${failed.join(', ')}. Showing the last known list.`:
+      !s.discovering&&!s.profiles?'Could not check installed profiles. Try Refresh.':null,
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>{
       const login=s.login(p,true);
       const reason=p.reason===PICK?'Account unavailable':p.reason?.replace(/-/g,' ');
-      return [s.model(p),login===PICK?null:login,reason].filter(Boolean).join(' · ');
+      return [caption(s,p),s.profileName(p.harness),login===PICK?null:login,reason].filter(Boolean).join(' · ');
     }),
     next:pending||plan.mode==='legacy'||next?null:preferred==='auto'?chooseModel:
       plan.blocked?.code==='claude-account-required'?PICK:'No usable choice. Review the coordinator choices.',
@@ -127,14 +165,14 @@ function indexCatalog(s) {
   s.workerChoices=modelChoices(catalog.models,s.modelNames);
   const {coordinator}=s.facts;
   s.coordinatorChoices=modelChoices(coordinator.models,coordinator.names,{allModels:coordinator.separate});
-  s.profiles=s.facts.profiles??[];
+  s.syncProfiles();
 }
 // A first frame is display data only. Keep neither a live session nor any
 // policy, revision, account reference, command payload or edit callback here.
 const displays=new Map();
 export const clearModelDisplays=()=>{displays.clear();clearLaunchNames();};
 const placeholder={heading:'Coordinator',workers:'Workers',
-  fields:['Model','Account','Effort'].map(label=>[label,'—']),skipped:[],unused:[],
+  fields:['Model','Account','Effort','Profile'].map(label=>[label,'—']),skipped:[],unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
 function remember(machine,d,names){
   const {heading,workers,fields,skipped,warning,next,columns,unused}=d;
@@ -150,11 +188,7 @@ function remember(machine,d,names){
 }
 export function modelSession(machine, current, send, installed) {
   const client=modelClient(machine,current,send);
-  async function load(saved){
-    const [facts,profiles]=await Promise.all([client.load(saved),
-      installed&&current()?installed(machine).catch(()=>null):null]);
-    return {...facts,profiles};
-  }
+  let discovery=0, inventory=null;
   function accept(facts){
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
@@ -201,6 +235,9 @@ export function modelSession(machine, current, send, installed) {
   async function publish(){
     if(s.writing||s.reconcile||!current()||!s.facts||!s.changes.length||s.invalid)return;
     const expect=s.facts.saved.revision,changes=copy(s.changes);
+    const preferred=changes.find(c=>c.op==='set-coordinator-launch')?.value?.preferred;
+    const issue=profileIssue(s,preferred);
+    if(issue)return issue;
     let sent=false,notice,reloaded;
     s.writing=true;
     try{
@@ -222,10 +259,14 @@ export function modelSession(machine, current, send, installed) {
       }
       if(e.code==='stale-revision' || (reloaded && reloaded.revision!==expect))notice='Crew settings changed elsewhere. Reloaded the current settings. Nothing was overwritten.';
       else if(sent&&(!e.refused||e.code==='verify-storage'))notice='Write outcome unknown. Check the reloaded settings before trying again.';
-      else {s.writing=false;return e.message;}
+      else {
+        s.writing=false;
+        if(e.code==='unsupported-coordinator'&&named(preferred))return profileIssue(s,preferred,e.reason||'Check the profile, login and effort.');
+        return e.message;
+      }
     } finally {if(!current())s.writing=false;}
     s.reconcile=true;
-    try{const facts=await load(reloaded);if(current())accept(facts);return notice;}
+    try{const facts=await client.load(reloaded);if(current())accept(facts);return notice;}
     catch{throw Error('Settings may have changed. Refresh before editing again.');}
     finally{s.writing=false;}
   }
@@ -242,7 +283,26 @@ export function modelSession(machine, current, send, installed) {
     const full=order.full.map(key=>visible.has(key)?keys[i++]:key);
     return numericRules(full)?full:null;
   }
-  const s={changes:[],publish,pending,
+  const s={changes:[],publish,pending,discovering:true,profiles:null,
+    syncProfiles(){
+      if(!inventory){s.profiles=null;return;}
+      const entries=new Map(inventory);
+      for(const row of s.facts.coordinator.harnesses)if(row.available===true&&!entries.has(row.harness))
+        entries.set(row.harness,row.harness);
+      s.profiles=[...entries];
+    },
+    async discover(manual){
+      const generation=++discovery;s.discovering=true;
+      let rows;
+      try{rows=await installed?.(machine,manual);}catch{rows=null;}
+      if(!current()||generation!==discovery)return;
+      inventory=rows;s.discovering=false;
+      if(!s.content)return;
+      s.syncProfiles();
+      // Do not invalidate an open model picker or replace a draft on arrival.
+      const content=s.content;project(s);Object.assign(content,s.content);s.content=content;
+      if(!s.changes.length)remember(machine,s.content,s.modelNames);
+    },
     get cardOrder(){return order.visible;},
     syncCards(groups){order=cardOrder(order.full,groups,s.base.rules);},
     canDropCards:keys=>!!mergeCards(keys),
@@ -257,9 +317,16 @@ export function modelSession(machine, current, send, installed) {
     account(ref){return s.names.get(ref)??'Account unavailable';},
     login(p,coordinator=false){return p.harness!=='claude'?'Provider login':!p.accountRef||p.accountRef==='auto'?coordinator?PICK:'Auto':s.account(p.accountRef);},
     modelLabel:p=>modelLabel(p,s.modelNames), model:p=>s.modelLabel(p).caption, workerModel, title,
-    efforts(harness,coordinator=false){
+    efforts(harness,coordinator=false,preferred){
       const source=coordinator?s.facts.coordinator:s.facts.catalog;
-      return (source.harnesses?.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);
+      const model=coordinator&&named(preferred)?variantFor(s,preferred):null;
+      const specific=Array.isArray(model?.efforts)&&model.efforts.length?model.efforts:null;
+      return (specific??source.harnesses?.find(h=>h.harness===harness)?.efforts??['auto','low','medium','high','xhigh','max']).map(e=>[e,title(e)]);
+    },
+    profileName(id){return s.profiles?.find(([key])=>key===id)?.[1]??id;},
+    setProfile(id){
+      const p=s.launch?.preferred;
+      if(named(p)&&p.harness!==id&&s.profiles?.some(([key])=>key===id))stageVariant(s,p,id);
     },
     setLaunch(patch){s.launch=patch?{preferred:'auto',backups:[],effort:'auto',...s.launch,...patch}:null;project(s);},
     addModels(gi,choices){
@@ -281,7 +348,9 @@ export function modelSession(machine, current, send, installed) {
         // Reselecting a model is not consent to change its runner or account,
         // even when that saved binding has disappeared from discovery.
         if(current && current!=='auto' && modelLabel(current).key===modelLabel(entry).key)return;
-        return s.setLaunch({preferred:launchModel(entry)});
+        const matches=[...new Set(choice.variants.filter(v=>supported(s,v)).map(v=>v.harness))];
+        const harness=matches.includes(current?.harness)?current.harness:matches.length===1?matches[0]:null;
+        return stageVariant(s,entry,harness);
       }
       const next=workerModel(entry);
       const previous=s.content.groups[gi].list.profiles[index];
@@ -308,8 +377,8 @@ export function modelSession(machine, current, send, installed) {
       else rules[number-1].when=when;
       project(s);
     },
-    async refresh(){
-      const facts=await load();if(!current())return;
+    async refresh(manual=false){
+      const facts=await client.load(undefined,manual);if(!current())return;
       if(!s.changes.length||s.reconcile){s.latest=null;accept(facts);return;}
       if(s.facts.saved.revision===facts.saved.revision){s.facts=facts;s.latest=null;}
       else {s.latest=facts;return 'Crew settings changed. Discard or apply to check your draft.';}

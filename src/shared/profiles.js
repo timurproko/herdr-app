@@ -23,21 +23,6 @@ export const launchList=(items,roles=[])=>items.filter(p=>p.show||(p.key!=='term
 export function setProfileRole(machine,key,role,on){if(!PROFILE_ROLES.includes(role)||key==='terminal'||!safeKey(key))throw Error('Invalid profile role');updateProfile(machine,key,{[role]:on===true});}
 export function roleOrder(machine,role){const order=profileConfig(machine).roleOrder?.[role];return Array.isArray(order)?order.filter(safeKey):[];}
 export function setRoleOrder(machine,role,keys){if(!PROFILE_ROLES.includes(role)||!Array.isArray(keys))throw Error('Invalid profile role');save(machine,c=>{c.roleOrder={...(c.roleOrder&&typeof c.roleOrder==='object'&&!Array.isArray(c.roleOrder)?c.roleOrder:{}),[role]:[...new Set(keys.filter(safeKey))].slice(0,200)};});}
-// Before role lists, a role meant a second copy of a profile made only to carry it ("a1"
-// plus "a1 · Crew"). A copy whose command and arguments equal another profile's is folded
-// into that profile: the role moves to it and the copy goes. A copy with no such twin stays,
-// as an ordinary profile in the role's list. Returns true when the saved config changed.
-export function mergeRoleCopies(machine,items){
- const c=profileConfig(machine),same=(a,b)=>executableKey(a.command)===executableKey(b.command)&&JSON.stringify(a.configuredArgs??[])===JSON.stringify(b.configuredArgs??[]);
- const copies=items.filter(p=>p.custom&&p.role&&c.custom.find(e=>e.key===p.key)?.[p.role]===true);
- const moves=copies.map(copy=>({copy,twin:items.find(p=>p!==copy&&p.key!=='terminal'&&!copies.includes(p)&&same(p,copy))})).filter(m=>m.twin);
- if(!moves.length)return false;
- save(machine,next=>{for(const{copy,twin}of moves){
-  next.overrides[twin.key]={...(next.overrides[twin.key]??{}),[copy.role]:true};
-  next.custom=next.custom.filter(e=>e.key!==copy.key);delete next.overrides[copy.key];next.order=next.order.filter(k=>k!==copy.key);
- }});
- return true;
-}
 export function profileConfig(machine){const value=shared(profileKey(machine));return value&&typeof value==='object'&&!Array.isArray(value)?{...value,overrides:value.overrides&&typeof value.overrides==='object'&&!Array.isArray(value.overrides)?value.overrides:{},custom:Array.isArray(value.custom)?value.custom:[],order:Array.isArray(value.order)?value.order.filter(safeKey):[]}:{version:1,overrides:{},custom:[],order:[]};}
 function save(machine,change){const current=profileConfig(machine);if(current.version&&current.version!==1)throw Error('Unsupported profile version');const next=JSON.parse(JSON.stringify(current));next.version=1;change(next);setShared(profileKey(machine),next);}
 export function updateProfile(machine,key,patch){if(!safeKey(key))throw Error('Invalid profile');save(machine,c=>{c.overrides??={};c.overrides[key]={...(c.overrides[key]??{}),...patch};});}
@@ -190,14 +175,15 @@ function commandList(items){
  for(const command of cliNames.keys())if(!commands.some(p=>p.command===command))commands.push({key:`cli:${command}`,command});
  return commands;
 }
-export async function installedProfiles(machine){
+export async function installedProfiles(machine,refresh=false){
  const config=JSON.stringify(profileConfig(machine));
- const items=await loadProfiles(machine), data=catalog(machine);
- if(!data||config!==JSON.stringify(profileConfig(machine)))throw Error('Profiles changed. Refresh.');
+ const items=await (refresh?loadProfiles(machine):warmProfiles(machine)), data=catalog(machine);
+ if(!data||retryAfter.has(cacheKey(machine))||config!==JSON.stringify(profileConfig(machine)))throw Error('Profiles changed. Refresh.');
+ const agents=new Set([...cliNames.keys(),...data.native.filter(p=>p.key!=='terminal').map(p=>exeName(p.run?.[0]))]);
  const found=new Map();
  function add(command){
   const id=exeName(command);
-  if(!/^[a-z0-9][a-z0-9_.+-]{0,79}$/.test(id)||/^(?:bash|sh|zsh|fish|cmd|powershell|pwsh|node|env|wsl)$/.test(id))return;
+  if(!agents.has(id)||!/^[a-z0-9][a-z0-9_.+-]{0,79}$/.test(id)||/^(?:bash|sh|zsh|fish|cmd|powershell|pwsh|node|env|wsl)$/.test(id))return;
   found.set(id,cliNames.get(id)??id);
  }
  for(const p of items)if(p.key!=='terminal'&&p.available===true)add(p.command);

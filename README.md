@@ -156,8 +156,19 @@ when the Crew plugin is enabled. While refreshing, the Settings header’s Refre
 icon spins without adding a loading line above the cards. The cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
-page does not refresh model discovery.
-The Coordinator card contains Model, Account and Effort. Skipped choices and
+page does not refresh model discovery. Use the header’s **Refresh** to ask Crew
+for fresh model lists, including coordinator-only CLIs on newer Crew. A failed
+listing keeps the last reported list. CLI detection runs separately so other
+settings remain usable while installed profiles are being checked.
+The Coordinator card contains Model, Account, Effort and **Profile**, in that
+order. Profile lists each installed agent CLI on this machine once, even if hidden
+in +. It does not import profile arguments. Every model in Crew’s coordinator
+catalog is offered. A provider and a CLI with the same name are not interchangeable:
+Claude through Copilot is distinct from Claude Code. Model changes retain a compatible
+profile, fill a sole match in the draft or ask you to choose. Effort follows the
+model and CLI. Apply explains incompatible choices; only Apply saves the chosen CLI
+for that Crew home. If a saved profile or login disappears, replace it or restore
+it and refresh. Skipped choices and
 blocked-choice messages appear below the card. Edits do not change running sessions. Click **Model** or
 a tier’s **+ Add model** to search by provider, model or qualified ID. Each model
 appears once per provider with its current use. For Coordinator or replacement,
@@ -170,9 +181,9 @@ Search only filters Crew’s catalog, grouped by provider. You can’t add a mod
 by typing its ID. If nothing matches, you’ll see **No matching models**.
 Previously saved models outside the catalog still appear in your settings,
 where you can replace or remove them. **Cancel** makes no change.
-The Coordinator picker offers models only. A saved **Profile settings** or
-**Auto** still appears in the field and stays in effect until you change it.
-Auto uses Crew’s saved backups. Intelligence no longer edits them. If Crew
+The Coordinator picker offers models only. A saved **Profile settings** still
+appears until configured. Saved **Auto** shows **From plan** in Profile and
+uses Crew’s saved backups until you choose a model. Intelligence no longer edits them. If Crew
 rejects a launch preview for unusable Claude accounts, Apply previews again
 without Claude Auto backups. It omits missing accounts only if Crew still
 rejects them. If Auto has no usable choices, pick a model. Worker edits

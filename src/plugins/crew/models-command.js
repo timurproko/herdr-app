@@ -4,6 +4,11 @@ import { exec, appHome, writeTextFile } from '../api.js';
 import { catalogNames, modelLabel } from './model-choices.js';
 
 export const UPDATE = 'Crew needs an update.';
+// Crew verdicts are short public explanations, never raw subprocess diagnostics.
+export function choiceReason(value){
+  if(typeof value!=='string'||value.length>240||/[\x00-\x1f@\\]|https?:|[a-f0-9]{32}/i.test(value))return '';
+  return value.trim().replace(/^[a-z0-9-]+ cannot run this choice: /i,'');
+}
 export const PICK = 'Pick a Claude account for the coordinator';
 const messages = {
   unsupported: UPDATE, offline: 'This machine is unavailable.', missing: 'Install Crew on this machine first.',
@@ -14,6 +19,7 @@ const messages = {
   'claude-account-required': PICK, 'unknown-account-ref': 'Refresh models and choose a saved account again.',
   'limit-exceeded': 'The model settings are too large.', 'dispatch-busy': 'Crew is busy. Refresh and try again.',
   'invalid-change': 'Crew could not accept these changes. Check the selected values.',
+  'unsupported-coordinator':'Crew cannot run this coordinator. Check the model, profile, login and effort.',
 };
 export const failure = code => Object.assign(Error(messages[code] ?? 'Crew could not read the model settings. Try Refresh.'), {code});
 
@@ -134,7 +140,9 @@ function coordinatorCatalog(catalog) {
   if(!Array.isArray(models)||!Array.isArray(harnesses)||!models.every(m=>valid(m)&&typeof m.model==='string'&&m.model)||
       !harnesses.every(h=>valid(h)&&(h.efforts==null||Array.isArray(h.efforts)&&h.efforts.every(e=>typeof e==='string'))))
     return {separate,models:[],harnesses:[],invalid:true};
-  return {separate,models,harnesses};
+  // The added arrays contain only coordinator-exclusive CLIs. Existing agents
+  // keep their coordinator verdicts in the original arrays.
+  return {separate,models:[...models,...catalog.models],harnesses:[...harnesses,...(catalog.harnesses??[])]};
 }
 
 export function modelClient(machine, current, send = invoke) {
@@ -145,7 +153,13 @@ export function modelClient(machine, current, send = invoke) {
     if (!current()) throw failure('obsolete');
     const reply = result?.reply;
     if (reply?.version !== 1) throw failure(args.includes('--capabilities') || reply?.version ? 'unsupported' : 'read');
-    if (reply.ok !== true) throw Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
+    if (reply.ok !== true) {
+      const error=Object.assign(failure(reply.error?.code ?? 'read'),{refused:true});
+      if(error.code==='unsupported-coordinator'){
+        error.reason=choiceReason(reply.error.reason??reply.error.message);
+      }
+      throw error;
+    }
     if (root && root !== result.root) throw failure('invalid-home');
     root = result.root;
     if (args.includes('--capabilities')) {folder=result.folder;inspection=result.inspection;}
@@ -160,13 +174,13 @@ export function modelClient(machine, current, send = invoke) {
     return home;
   }
   const call = (verb, extra = [], input) => request([...(verb === 'plan' || verb === 'inspect' ? ['coordinator'] : ['config','dispatch']), verb, '--home', home, ...extra],input);
-  async function load(saved) {
+  async function load(saved,refresh=false) {
     // The adapter already validated the selected home with coordinator inspect.
     // Reuse it only on this initial read, never for a refresh or after Apply.
     let initial;
     if (!home) {await probe();initial=inspection;inspection=null;}
     const [policy,catalog,inspect,plan]=await Promise.all([
-      saved??call('read'),call('catalog'),initial??call('inspect'),call('plan')
+      saved??call('read'),call('catalog',refresh?['--refresh']:[]),initial??call('inspect'),call('plan')
     ]);
     saved=policy;
     catalog.accounts = privateAccounts(catalog.accounts);
@@ -207,7 +221,7 @@ export function modelClient(machine, current, send = invoke) {
         if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
         const catalog = await call('catalog');
         if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
-        if (Array.isArray(catalog.models)) names=catalogNames(catalog.models);
+        if (Array.isArray(catalog.models)) names=catalogNames(coordinatorCatalog(catalog).models);
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
         if (!account) throw failure('claude-account-required');
       }

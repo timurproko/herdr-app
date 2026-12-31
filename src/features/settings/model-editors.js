@@ -14,12 +14,19 @@ export function keyboardAction(element,t,activate){
 }
 export const accounts = (s,auto=false) => [...(auto?[['','Auto']]:[]),...s.accounts.map(a=>[a.accountRef,a.label])];
 export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false,onPick}={}) {
-  const open=p.menu===id, modal=p.dialog;
-  const live=()=>p.current() && modal===p.dialog && !p.busy;
-  return optionDropdown(t,{id,label,options,value,open,compact,fit:true,caption,disabled:disabled||p.busy,focus:onPick?p.pickerFocus:p.menuFocus,
+  const open=p.menu===id, modal=p.dialog, content=p.session.content, trigger=p.fieldFocus?.[id];
+  const live=()=>p.current() && modal===p.dialog && content===p.session.content && !p.busy;
+  const row=trigger&&{trigger,keyboard:open&&p.menuKeyboard,index:p.menuIndex,
+    move(by,cx){if(live()&&p.menu===id){p.menuKeyboard=true;p.menuIndex=(p.menuIndex+by+options.length)%options.length;cx.notify();}},
+    hover(index,cx){if(live()&&p.menu===id&&p.menuIndex!==index){p.menuKeyboard=false;p.menuIndex=index;cx.notify();}}};
+  return optionDropdown(t,{id,label,options,value,open,compact,row,fit:true,caption,disabled:disabled||p.busy,focus:onPick?p.pickerFocus:p.menuFocus,
     onPick:onPick && (cx=>{if(live()&&!modal)onPick(cx);}),
-    onOpen:(yes,cx)=>{if(!live())return;if(yes || p.menu===id)p.menu=yes?id:null;cx.notify();},
-    onSelect:(v,cx)=>{if(live()&&p.menu===id){p.menu=null;apply(v,cx);cx.notify();}}});
+    onOpen:(yes,cx,keyboard)=>{
+      if(!live()||(!yes&&p.menu!==id))return;
+      p.menu=yes?id:null;p.menuKeyboard=!!keyboard;p.menuIndex=Math.max(0,options.findIndex(([v])=>v===value));
+      if(!yes&&keyboard)trigger?.focus();cx.notify();
+    },
+    onSelect:(v,cx,keyboard)=>{if(live()&&p.menu===id){p.menu=null;p.notice=null;apply(v,cx);if(keyboard)trigger?.focus();cx.notify();}}});
 }
 const pageSize=24;
 function pickerPage(d,cx,limit){

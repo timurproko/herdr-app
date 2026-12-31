@@ -173,7 +173,13 @@ Profile SHALL list all installed agent CLIs detected on the selected machine onc
 #### Scenario: Prior managed catalog
 - **WHEN** an older managed Crew omits both coordinator fields
 - **THEN** its existing catalog and coordinator support verdicts still supply Claude Code, a1 and Pi routes, without granting support to other installed CLIs or requiring an update for existing managed routes
-- **AND** a present empty coordinator catalog does not fall back to worker choices
+- **AND** a present empty coordinator-only catalog adds no extra routes but leaves the original agents' own coordinator entries intact
+
+#### Scenario: Explicit coordinator discovery
+- **WHEN** a person presses Intelligence Refresh
+- **THEN** Crew is asked for refreshed model listings and unavailable coordinator lists retain their last reported choices with feedback
+- **AND** opening remains passive, installed CLI discovery never blocks unrelated editing, and detection failure is shown as unknown rather than no installed profiles
+- **AND** per-model effort choices take precedence over harness defaults and Crew's effort and unsupported-choice reasons are shown safely
 
 #### Scenario: Accept a different model
 - **WHEN** a person accepts a different coordinator model

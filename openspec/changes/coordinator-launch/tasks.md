@@ -8,10 +8,10 @@
 
 ## 2. Profile editing and publication in Intelligence
 
-- [ ] 2.1 Extend the shared Coordinator grid and compact dropdown in live, pending and cached views. Cover Model, Account, Effort, Profile alignment, narrow wrapping, keyboard operation and unchanged worker geometry in windowless Settings fixtures; fix shared component defects at their source with regressions.
-- [ ] 2.2 Show every installed CLI once, preserve broken saved choices and Auto's From plan, and reconcile model changes in the draft. Cover keeping a compatible binding, sole, multiple and zero matches, login and effort changes, Discard and worker-only edits in model fixtures.
-- [ ] 2.3 Publish `preferred.harness` through the existing launch edit. Cover exact preview/apply payloads, incompatible combinations, `unsupported-coordinator` at both stages, safe reasons, backup preservation, revision conflicts and no replay in `tests/crew-models-apply.test.mjs`.
-- [ ] 2.4 Update README Intelligence guidance to describe the fourth field, compatibility, Apply and repair without implying installation guarantees support.
+- [x] 2.1 Extend the shared Coordinator grid and compact dropdown in live, pending and cached views. Cover Model, Account, Effort, Profile alignment, narrow wrapping, keyboard operation and unchanged worker geometry in windowless Settings fixtures; fix shared component defects at their source with regressions.
+- [x] 2.2 Show every installed CLI once, preserve broken saved choices and Auto's From plan, and reconcile model changes in the draft. Cover keeping a compatible binding, sole, multiple and zero matches, login and effort changes, Discard and worker-only edits in model fixtures.
+- [x] 2.3 Publish `preferred.harness` through the existing launch edit. Cover exact preview/apply payloads, incompatible combinations, `unsupported-coordinator` at both stages, safe reasons, backup preservation, revision conflicts and no replay in `tests/crew-models-apply.test.mjs`.
+- [x] 2.4 Update README Intelligence guidance to describe the fourth field, compatibility, Apply and repair without implying installation guarantees support.
 
 ## 3. Dedicated Coordinator launch in + and Start
 
