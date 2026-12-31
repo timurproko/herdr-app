@@ -23,7 +23,8 @@ for(const argv of [['a1'],['a1','--','literal --session-color','two words'],['a1
 const state=new Map([['custom.match-agent-session-color',true],['custom.space-colors',{'pc2/space':'ansi3'}]]);
 let requests=[],notices=[],selected=[],expectedMachine='pc2',replyError=null,onRead=()=>{};
 const ss=[{id:'pc2/space',machine:'pc2',active:true,tabs:[{id:'pc2/origin',active:true},{id:'pc2/new'}]}];
-const host={shared:key=>state.get(key),setShared:(key,value)=>state.set(key,value),spaces:()=>ss,machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],appHome:()=>'/desktop-only',readTextFile:async file=>{assert.equal(file,'/desktop-only/mods/custom-new-menu/profile-launch.cjs','Startup needs no version/capability worker');onRead();return 'fixture-launch';},run:(...args)=>selected.push(args),notify:value=>notices.push(value),exec:async(command,args,options)=>{
+const overlays=[];
+const host={openOverlay:spec=>overlays.push(spec),shared:key=>state.get(key),setShared:(key,value)=>state.set(key,value),spaces:()=>ss,machines:()=>[{name:null,layout:'ready'},{name:'pc2',layout:'ready'}],appHome:()=>'/desktop-only',readTextFile:async file=>{assert.equal(file,'/desktop-only/mods/custom-new-menu/profile-launch.cjs','Startup needs no version/capability worker');onRead();return 'fixture-launch';},run:(...args)=>selected.push(args),notify:value=>notices.push(value),exec:async(command,args,options)=>{
   assert.equal(command,'node');assert.equal(options.on,expectedMachine);
   const request=JSON.parse(args.at(-1));requests.push(request);
   assert.equal(request.stage,'launch-profile','No capability probes or test UI launches');assert.equal(args[2],'fixture-launch');
@@ -82,4 +83,5 @@ assert.deepEqual((await launch({...job,machine:null,space:null})).argv,['a1']);a
 replyError='Fixture launch failure';await launch({...job,machine:null,space:'space',originTab:'origin'});
 assert.equal(requests.length,1);assert.equal(state.get('custom.profile-launches')[0].phase,'failed');assert.equal(notices.length,1);assert.equal(notices[0].body,replyError);
 assert.ok(selected.length,'Existing native tab selection is preserved');
+assert.deepEqual(overlays,[],'Ordinary A1 launches never open Coordinator confirmation or repair UI');
 console.log('PASS: current-A1 first-frame space colors, no compatibility probes/retries, latest color/toggle, literal prompt/explicit override preservation, local/remote profiles and no shell environment leaks');
