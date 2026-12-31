@@ -62,24 +62,6 @@ Automation SHALL open at most one draft proposal per candidate release identity 
 - **THEN** the older proposal receives one supersession notice linking the new proposal
 - **AND** its commits, checklist, draft status and open state remain untouched
 
-### Requirement: Skip and freeze controls
-An unmerged proposal closed with `🤖 Skip` SHALL suppress its exact release identity on scheduled runs. Closure without that label SHALL NOT authorize another proposal for the same identity; explicit manual reconsideration SHALL reuse the closed proposal. `HERDR_UPGRADE_FREEZE_UNTIL` SHALL suppress scheduled writes until its UTC deadline; manual dispatch SHALL remain available.
-
-#### Scenario: Repository-local skip label
-- **WHEN** publication is activated and this repository lacks `🤖 Skip`
-- **THEN** the publisher creates that exact U+1F916 plus space plus one-word name with colour 6e7781 and a description explaining closing a Herdr migration proposal skips that version
-- **AND** it neither modifies MyWorkflows' shared review-label manifest nor writes labels during no-write probes
-
-#### Scenario: Skipped candidate and newer release
-- **WHEN** a skipped proposal exists and a different newer release appears
-- **THEN** the skipped identity stays suppressed and the newer identity remains eligible
-- **AND** a manual exact-version override can request reconsideration without creating a duplicate
-
-#### Scenario: Active or malformed freeze
-- **WHEN** a scheduled run sees an unexpired or malformed nonempty freeze variable
-- **THEN** it proposes nothing and explains the freeze or configuration error
-- **AND** a manual read-only run remains possible without changing the variable
-
 ### Requirement: Non-invasive safe automation
 Discovery and proposals SHALL NOT deploy, change update channels, restart native processes, alter runtime eligibility or automatically approve new originals. Proposal writes SHALL use existing delivery credentials with narrowly scoped repository permissions. Candidate source SHALL be treated as data, never executed with write credentials. A read-only mode SHALL perform no GitHub or branch writes.
 
@@ -105,3 +87,26 @@ A proposal SHALL provide the ordinary shared-delivery checklist, linked OpenSpec
 - **WHEN** the person approves a generated proposal and starts an agent on its PR
 - **THEN** the instruction tells the agent to continue that existing branch and OpenSpec change, resolve file-specific review items and tick outcomes through shared delivery
 - **AND** a Crew worker in a separate task branch is told not to create a second migration PR or overwrite the proposal branch
+
+### Requirement: Freeze and closed-proposal controls
+`HERDR_UPGRADE_FREEZE_UNTIL` SHALL suppress scheduled writes until its UTC deadline; manual dispatch SHALL remain available. A migration proposal closed without a merge SHALL NOT suppress its release identity.
+
+#### Scenario: Closed unmerged proposal
+- **WHEN** a proposal for the newest release identity was closed without a merge
+- **THEN** the next scheduled run reopens that proposal once on its existing branch, preserving its commits and checklist
+- **AND** no duplicate proposal is created
+
+#### Scenario: Newer release replaces a closed proposal
+- **WHEN** a closed unmerged proposal exists and a different newer release appears
+- **THEN** the newer identity gets its own draft proposal
+- **AND** the closed proposal stays closed
+
+#### Scenario: Missing branch for a closed proposal
+- **WHEN** a closed unmerged proposal's branch no longer exists
+- **THEN** the scheduled run fails with a request to restore the branch
+- **AND** it creates neither a branch nor a duplicate proposal
+
+#### Scenario: Active or malformed freeze
+- **WHEN** a scheduled run sees an unexpired or malformed nonempty freeze variable
+- **THEN** it proposes nothing and explains the freeze or configuration error
+- **AND** a manual read-only run remains possible without changing the variable
