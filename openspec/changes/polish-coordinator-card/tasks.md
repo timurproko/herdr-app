@@ -8,7 +8,7 @@
 
 ## 2. Standard Coordinator field spacing
 
-- [ ] 2.1 Let wide Coordinator Model fill the worker pencil space. Update `tests/crew-models.test.mjs` to compare both adjacent gaps, the right edge of the worker pencil, Account and Effort columns, Profile alignment and unchanged narrow wrapping.
+- [x] 2.1 Let wide Coordinator Model fill the worker pencil space. Update `tests/crew-models.test.mjs` to compare both adjacent gaps, the right edge of the worker pencil, Account and Effort columns, Profile alignment and unchanged narrow wrapping.
 
 ## 3. Quiet Intelligence opening
 

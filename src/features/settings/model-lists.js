@@ -99,7 +99,7 @@ function coordinator(t,p) {
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).id('model-coordinator')
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
-    .child(columns().when(!p.narrow,e=>e.child(fields[0].mr(actionInset)))
+    .child(columns().when(!p.narrow,e=>e.child(fields[0]))
       .child(fields[1]).child(fields[2]).when(!p.narrow,e=>e.child(fields[3])))
     .when(p.narrow,e=>e.child(columns().child(fields[3])));
 }

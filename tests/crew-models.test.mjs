@@ -111,7 +111,7 @@ function checkHeading(tree){
   const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
   const columnGap=coordinatorLine.attrs.gap[0];
   const rail=find(tree,'model-2-0-edit').attrs.size[0]+columnGap;
-  if(!view.modelPage.narrow)assert.equal(coordinatorLine.kids[0].attrs.mr[0],rail);
+  if(!view.modelPage.narrow)assert.equal(coordinatorLine.kids[0].attrs.mr?.[0]??0,0,'No Coordinator pencil gutter');
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
@@ -298,6 +298,9 @@ function checkGrid(page,rowFrame,width){
     assert.equal(account.width,effort.width,'Account and Effort split the narrow row equally');
     assert.equal(coordinatorModel.x+coordinatorModel.width,right);
     assert.equal(effort.x+effort.width,right);
+  }else{
+    assert.equal(account.x-(coordinatorModel.x+coordinatorModel.width),effort.x-(account.x+account.width),
+      `Model and Account have the same trailing gap at ${width}px`);
   }
   for(const id of ['model-primary','model-login','model-reason','model-profile']){
     const trigger=find(card,id);
@@ -347,7 +350,8 @@ function checkGrid(page,rowFrame,width){
       assert.ok(columns[0].width>=90,'Room for a typical account prefix at 410px');
     }else{
       assert.equal(login.attrs.w[0],156);
-      assert.deepEqual(modelCell,coordinatorModel,`${id} Model at ${width}px`);
+      assert.equal(coordinatorModel.x+coordinatorModel.width,main[1].x+main[1].width,`${id} Coordinator Model spans the pencil at ${width}px`);
+      assert.equal(profile.x,columns[4].x,`${id} Profile starts above Floor at ${width}px`);
       assert.deepEqual(columns[2],account,`${id} Account at ${width}px`);
       assert.deepEqual(columns[3],effort,`${id} Effort at ${width}px`);
       const header=group.kids[1].kids[0];
