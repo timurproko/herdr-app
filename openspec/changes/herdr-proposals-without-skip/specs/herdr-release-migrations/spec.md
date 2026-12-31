@@ -1,9 +1,15 @@
 # Herdr release migrations delta
 
-## MODIFIED Requirements
+## REMOVED Requirements
+
+### Requirement: Skip and freeze controls
+**Reason**: The repository-local skip label suppressed a release identity and was the only way a closed proposal stayed closed. Every new Herdr release should reach a proposal, so the label and its code are removed.
+**Migration**: Freeze behavior moves unchanged to the new requirement below. Closed proposals are reopened by the next scheduled run.
+
+## ADDED Requirements
 
 ### Requirement: Freeze and closed-proposal controls
-`HERDR_UPGRADE_FREEZE_UNTIL` SHALL suppress scheduled writes until its UTC deadline; manual dispatch SHALL remain available. A migration proposal closed without a merge SHALL NOT suppress its release identity: the next scheduled run SHALL reopen that same proposal on its existing branch unless a newer App or Core release already has its own proposal. A newer release SHALL get its own draft proposal, and the closed proposal SHALL stay closed. Reopening SHALL NOT create a duplicate proposal, and a missing branch SHALL fail visibly rather than create one.
+`HERDR_UPGRADE_FREEZE_UNTIL` SHALL suppress scheduled writes until its UTC deadline; manual dispatch SHALL remain available. A migration proposal closed without a merge SHALL NOT suppress its release identity.
 
 #### Scenario: Closed unmerged proposal
 - **WHEN** a proposal for the newest release identity was closed without a merge
