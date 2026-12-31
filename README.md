@@ -2010,6 +2010,11 @@ adopt unknown files, replay old shell/core actions, or copy live session state.
 
 ## Update all machines
 
+The Settings gear’s dot (on **More** when the sidebar is collapsed) pulses during
+**Check now** and while Herdr reports an update in progress. Scheduled checks stay
+quiet. The same dot stays steady when an update is available and disappears once
+up to date. A failure stops the pulse without changing the dot’s color.
+
 **Settings → Updates → herdr-custom** is one row beside Herdr and herdr-core,
 showing a short installed revision when known and **Check now** or **Update**.
 Without trustworthy revision evidence, the title is just **herdr-custom**;
@@ -2052,8 +2057,8 @@ the all-machine inventory order. Progress says **Updating herdr-plugins.** local
 or **Updating herdr-plugins on pc2.** while that captured machine is active, using
 its display name rather than the Settings selection. Real update failures and
 unknown outcomes retain plain failure wording. A failure does not stop other
-machines, and no separate Plugins section or diagnostic control is added. The existing Settings/Updates
-dots are unchanged. Read-only discovery runs from the existing mounted-chrome
+machines, and no separate Plugins section or diagnostic control is added. The Updates
+navigation dot still signals availability only. Read-only discovery runs from the existing mounted-chrome
 background schedule or explicit **Check now**, never from opening Settings,
 entering Updates or changing the machine selector. Entry immediately shows the
 last cached result and enabled **Check now**, unless a real operation or brief

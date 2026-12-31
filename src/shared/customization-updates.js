@@ -1,12 +1,16 @@
 import { exec, appHome, shared, setShared, checking, window, notify } from './host.js';
-import { CUSTOMIZATION_UPDATE_KEY, updateProjection, updateAvailable, customizationRowState, updateTarget, updateLaunchProgress, sameUpdateRun } from './customization-update-model.js';
+import { CUSTOMIZATION_UPDATE_KEY, updateProjection, updateAvailable, customizationUpdateActivity, customizationRowState, updateTarget, updateLaunchProgress, sameUpdateRun } from './customization-update-model.js';
 
 import { completeUpdateCheck } from './update-check-state.js';
-import { receivesUpdate, updateReceivers } from './update-owner.js';
+import { receivesUpdate, updateReceivers, updateSettingsOpen } from './update-owner.js';
 
 const BUSY_CHECK_RETRY = 30000;
 export const customizationUpdateSnapshot = () => shared(CUSTOMIZATION_UPDATE_KEY) || null;
-export const customizationUpdateAvailable = () => updateAvailable(customizationUpdateSnapshot());
+export const customizationUpdateAvailable = (snapshot = customizationUpdateSnapshot()) => updateAvailable(snapshot);
+export function customizationUpdateActive(snapshot) {
+  const { running, checking } = customizationUpdateActivity(snapshot);
+  return running || Boolean(checking && snapshot.checkOwner && updateSettingsOpen(snapshot.checkOwner));
+}
 async function request(owner, action, force = false, invalidate = false, authorization = null, acceptedLaunch = null) {
   let dispatched = false;
   const current = () => !owner.customUpdateClosed && (!acceptedLaunch || dispatched ||
@@ -72,7 +76,8 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
   const launch = launching ? acceptedLaunch ?? launchIntent(before, ticket) : before?.launch;
   setShared(CUSTOMIZATION_UPDATE_KEY, { ...before, request: Math.max(ticket, before?.request || 0),
     ...(launching && !acceptedLaunch ? { resume: resumeIntent(owner, launch) } : {}),
-    ...(launch ? { launch } : {}), ...(action === 'check' ? { checking: true } : {}) });
+    ...(launch ? { launch } : {}), ...(action === 'check' ? { checking: true,
+      checkOwner: force ? owner.updateSettingsId : before?.checking ? before.checkOwner : null } : {}) });
   // Shared tickets reject pre-launch/older reads across independent mod copies.
   // A launch receipt may still settle its intent after a newer empty status read.
   const publish = snapshot => {
@@ -89,7 +94,10 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
       : sameUpdateRun(current?.progress, job) ? current.progress : null;
     const progress = job?.state === 'running' ? { token: job.token, started: job.started,
       target: updateTarget(snapshot) || prior?.target || null, peerRevision: prior?.peerRevision || null } : null;
+    // A concurrent status read can still see the explicit check's worker lock.
+    // Keep its origin only while the worker confirms a check is in progress.
     setShared(CUSTOMIZATION_UPDATE_KEY, { ...updateProjection(snapshot), progress, request: current?.request,
+      ...(snapshot.checking && current?.checkOwner ? { checkOwner: current.checkOwner } : {}),
       resume: cleared ? null : current?.resume || null, observed: Math.max(ticket, current?.observed || 0),
       ...(cleared ? { launch: null } : pending && !launching && !observesLaunch(snapshot, pending) ? { launch: pending } : {}) });
     return true;
@@ -126,7 +134,7 @@ export function refreshCustomizationUpdates(owner, cx, action = 'status', force 
       const previous = customizationUpdateSnapshot();
       if (owner.customUpdateClosed || ticket < (previous?.observed || 0) || ticket < (previous?.launch?.ticket || 0)) return;
       owner.customUpdateError = failedAction === 'check' ? 'Check failed. Try again.' : error.message;
-      setShared(CUSTOMIZATION_UPDATE_KEY, { ...previous, observed: ticket, checking: false,
+      setShared(CUSTOMIZATION_UPDATE_KEY, { ...previous, observed: ticket, checking: false, checkOwner: null,
         ...(['launch', 'retry'].includes(failedAction) ? { launch: null } : {}),
         ...(failedAction === 'check' ? { check: { ...previous?.check, error: 'Check failed. Try again.' } } : {}),
         ...(['launch', 'retry'].includes(failedAction) ? { locked: true, job: { state: 'unknown' }, details: null, log: previous?.log || `${appHome()}/.customizations/update.log` } : {}) });

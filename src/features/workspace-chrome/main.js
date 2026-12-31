@@ -1,7 +1,7 @@
 // Custom skin: presentation-only clone of Herdr App 0.1.13's workspace-chrome.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { U, TRAILING, trailingInset, slot, interactionFill, menuSurface, menuItemChrome, menuFootprint, menuRow, menuPopover, MENU } from "./ui.js";
+import { U, TRAILING, trailingInset, slot, activity, interactionFill, menuSurface, menuItemChrome, menuFootprint, menuRow, menuPopover, MENU } from "./ui.js";
 import { openSettings } from './settings-dialog.js';
 import { FOOTER_ITEMS, footerItems, footerVisible, moveFooter } from './sidebar-footer.js';
 import { enterCustom } from "./look.js";
@@ -10,9 +10,9 @@ import { initPalettePolicy } from './palette-startup.js';
 import { pluginEvent } from './plugins.js';
 import { contentEmptyView, syncContentEmpty } from './content-empty.js';
 import { reorder, groupedInsertion } from './reorder.js';
-import { initCustomizationUpdates, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates, customizationUpdateNeedsService, serviceCustomizationUpdate } from './customization-updates.js';
-import { refreshPluginUpdates, pluginUpdateAvailable, pluginUpdateNeedsService, servicePluginUpdates, stopPluginUpdates, watchPluginUpdateExpiry } from './plugins-updates.js';
-import { mountUpdateReceiver, unmountUpdateReceiver } from './update-owner.js';
+import { initCustomizationUpdates, customizationUpdateSnapshot, customizationUpdateActive, customizationUpdateAvailable, observeCustomizationUpdates, invalidateCustomizationUpdates, customizationUpdateNeedsService, serviceCustomizationUpdate } from './customization-updates.js';
+import { refreshPluginUpdates, pluginUpdateSnapshot, pluginUpdateActive, pluginUpdateAvailable, pluginUpdateNeedsService, servicePluginUpdates, stopPluginUpdates, watchPluginUpdateExpiry } from './plugins-updates.js';
+import { mountUpdateReceiver, unmountUpdateReceiver, nativeCheckRequested } from './update-owner.js';
 import { theme, run, props, window, shared, setShared, updates, layout, openOverlay, closeOverlay, settings } from "./host.js";
 
 function find(node, id) {
@@ -22,6 +22,18 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
+}
+
+// Both widths read the same snapshots. A run replaces the steady marker, never
+// stacks a second dot or changes its color. The menu row stays availability-only.
+function withUpdateDot(el, t) {
+  const native = updates(), custom = customizationUpdateSnapshot(), plugins = pluginUpdateSnapshot();
+  const active = (native.checking && nativeCheckRequested()) || (native.core?.updating && !native.core.managed) ||
+    customizationUpdateActive(custom) || pluginUpdateActive(plugins);
+  const available = native.app.ready || customizationUpdateAvailable(custom) || pluginUpdateAvailable(plugins);
+  if (!active && !available) return el;
+  const dot = active ? activity(t.accent, 6) : div().size(6).rounded_full().bg(t.accent);
+  return el.child(dot.absolute().top(2).right(2));
 }
 
 // The collapsed rail's footer shortcuts: the shared anchored menu, opened beside the rail.
@@ -165,7 +177,7 @@ export default class WorkspaceChrome extends View {
       .on_mouse_up('left', (_e, cx) => { cx.stop_propagation(); this.dropFooter(item.id, cx); })
       .on_mouse_down('right', drag.guard((_e, cx) => { cx.stop_propagation(); this.openFooterMenu(); }))
       .child(slot(svg(item.icon).size(Math.min(U.smallIcon, unit)), Math.min(U.icon, unit)))
-      .when(item.id === 'settings' && Boolean(updates().app.ready || customizationUpdateAvailable() || pluginUpdateAvailable()), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent)));
+      .when(item.id === 'settings', el => withUpdateDot(el, t));
   }
   footerGroup(side, t) {
     const items = footerItems(side), drag = this.drag;
@@ -222,7 +234,7 @@ export default class WorkspaceChrome extends View {
           trigger: div().id('footer-menu').size(U.control).flex_none().flex().items_center().justify_center().rounded(U.radius).text_color(t.muted)
             .role('button').accessibility_label('Sidebar shortcuts').cursor_pointer().hover(s => s.bg(interactionFill(t)).text_color(t.foreground))
             .child(svg("mods/custom-workspace-chrome/more.svg").size(U.smallIcon)).relative()
-            .when(updateDot(), el => el.child(div().absolute().top(2).right(2).size(6).rounded_full().bg(t.accent))),
+            .when(footerVisible('settings'), el => withUpdateDot(el, t)),
           create: () => new RailFooterMenu(), props: { choose: id => this.openFooter(id), updateDot },
           height: menuFootprint(footerItems().length), zoom: settings().zoom, openFill: interactionFill(t), beside: { width: U.control, height: U.control } })));
       return this.footerSurface(t)

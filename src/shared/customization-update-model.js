@@ -34,6 +34,14 @@ export function updateLaunchProgress(snapshot) {
 // Description prose only: never normalize diagnostic paths or button labels.
 export const updateSentence = text => `${String(text).trimEnd().replace(/[.\u2026]+$/u, '')}.`;
 const at = millis => { const date = new Date(millis); return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`; };
+export function customizationUpdateActivity(snapshot, busy = null, now = Date.now()) {
+  const launch = snapshot?.launch, job = snapshot?.job;
+  // An accepted retry has its own deadline; the previous job is still unknown
+  // until the new receipt arrives, but must not mask this launch.
+  const unknown = launch ? launch.deadline < now : job?.state === 'unknown' || (job?.state === 'running' && job.deadline < now);
+  const running = busy === 'launch' || busy === 'retry' || ((launch || job?.state === 'running') && !unknown);
+  return { unknown, running, checking: busy === 'check' || snapshot?.checking === true };
+}
 export function customizationRowState(snapshot, { busy = null, error = null, now = Date.now() } = {}) {
   const revision = snapshot?.revision?.slice(0, 7);
   const title = revision ? `${CUSTOMIZATION_LABEL} ${revision}` : CUSTOMIZATION_LABEL;
@@ -41,9 +49,7 @@ export function customizationRowState(snapshot, { busy = null, error = null, now
   const details = snapshot?.details || (snapshot?.log ? { kind: 'log', path: snapshot.log } : null);
   const log = details ? ` ${details.kind === 'log' ? 'Log' : 'Details'}: ${details.path}.` : '';
   const launch = snapshot?.launch;
-  const unknown = (launch && launch.deadline < now) || job?.state === 'unknown' || (job?.state === 'running' && job.deadline < now);
-  const running = busy === 'launch' || busy === 'retry' || ((launch || job?.state === 'running') && !unknown);
-  const checking = busy === 'check' || snapshot?.checking;
+  const { unknown, running, checking } = customizationUpdateActivity(snapshot, busy, now);
   const freshAfterFailure = !job?.finished || (check?.attempted || 0) > job.finished;
   const catchUp = snapshot?.peerPending && check?.checked && check.available === false && (!job?.finished || check.attempted >= job.finished);
   const canUpdate = !snapshot?.clearRecovery && !snapshot?.stateError && !unknown && !running && !snapshot?.locked && !snapshot?.peerUnknown && !check?.error && (updateAvailable(snapshot) || catchUp) && (job?.state !== 'failed' || freshAfterFailure);

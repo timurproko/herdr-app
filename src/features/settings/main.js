@@ -144,7 +144,7 @@ export default class Settings extends View {
       { key: 'customUpdateAsked', checking: () => this.customUpdatePending === 'check' || customizationUpdateSnapshot()?.checking },
       { key: 'pluginUpdateAsked', checking: () => pluginUpdateSnapshot().scan?.expires > Date.now(),
         watching: () => { const snapshot = pluginUpdateSnapshot(); return Boolean(snapshot.scan || snapshot.batch?.running); } },
-    ], () => witnessUpdateSettings(this));
+    ], () => witnessUpdateSettings(this, pendingUpdateCheck(this, 'asked')));
     cx.timer.every(3000, (cx) => {
       if (this.section !== "machines") return;
       cx.spawn(async (cx) => {
@@ -882,6 +882,7 @@ export default class Settings extends View {
         const latest = updates();
         if (this.customUpdateClosed || latest.checking || pendingUpdateCheck(this, 'asked') || recentlyAsked(this, 'asked')) return;
         beginUpdateCheck(this, 'asked', latest.checked);
+        witnessUpdateSettings(this, true);
         run("app.check_updates");
         cx.notify();
       },

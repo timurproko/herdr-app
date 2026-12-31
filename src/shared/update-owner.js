@@ -34,15 +34,22 @@ export function identifyUpdateApp(owner) {
   })();
 }
 
-const liveSettings = now => Object.fromEntries(Object.entries(shared(SETTINGS) ?? {}).filter(([, until]) => until > now));
-export const updateSettingsOpen = () => Object.keys(liveSettings(Date.now())).length > 0;
-export function witnessUpdateSettings(owner) {
+// Older windows publish just an expiry. A live Check now origin distinguishes
+// native checking from the host's automatic checks; it never implies activity alone.
+const liveSettings = now => Object.fromEntries(Object.entries(shared(SETTINGS) ?? {}).filter(([, entry]) => (entry?.until ?? entry) > now));
+export const updateSettingsOpen = id => {
+  const live = liveSettings(Date.now());
+  return id === undefined ? Object.keys(live).length > 0 : Object.hasOwn(live, id);
+};
+export const nativeCheckRequested = () => Object.values(liveSettings(Date.now())).some(entry => entry.nativeCheck);
+export function witnessUpdateSettings(owner, nativeCheck = false) {
   if (owner.pluginUpdatesClosed || checking()) return;
   const now = Date.now();
-  if (owner.updateSettingsUntil > now + 10000) return;
+  if (owner.updateSettingsUntil > now + 10000 && owner.updateNativeCheck === nativeCheck) return;
   owner.updateSettingsId ??= updateToken();
   owner.updateSettingsUntil = now + 15000;
-  setShared(SETTINGS, { ...liveSettings(now), [owner.updateSettingsId]: owner.updateSettingsUntil });
+  owner.updateNativeCheck = nativeCheck;
+  setShared(SETTINGS, { ...liveSettings(now), [owner.updateSettingsId]: { until: owner.updateSettingsUntil, nativeCheck } });
 }
 export function closeUpdateSettings(owner) {
   if (!owner.updateSettingsId) return;
