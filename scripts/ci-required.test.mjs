@@ -46,8 +46,9 @@ test('workflow ignores metadata-only changes and preserves code/lifecycle trigge
   assert.match(workflow, /^  workflow_dispatch:/m);
   // CI consumes code/readiness/head facts, never title/body edits. Delivery owns those.
   assert.doesNotMatch(workflow, /pull_request\.(?:title|body)|GITHUB_EVENT_PATH/);
-  assert.ok(workflow.includes("group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}"));
-  assert.match(workflow, /cancel-in-progress: true/);
+  // A rerun of a replaced pull request run waits in the branch's group; only a first attempt cancels the run before it.
+  assert.ok(workflow.includes('group: ci-${{ github.head_ref || github.run_id }}'));
+  assert.ok(workflow.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == '1' }}"));
 });
 
 test('aggregate guard skips cancelled runs without hiding real dependency failures', () => {
