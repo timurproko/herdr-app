@@ -12,5 +12,5 @@
 
 ## 3. Quiet Intelligence opening
 
-- [ ] 3.1 Exclude cached and provisional notices from passive opening without changing publication guards or unrelated editing. Exercise cold and cached frames with both read orders in `tests/crew-models.test.mjs`; assert no warning or intervening gap before Workers on a healthy load.
-- [ ] 3.2 Replace the delayed-discovery test's expectation of a checking message with quiet pending frames and confirmed failure feedback. Cover persistent problems after settlement and ensure unverified Coordinator edits cannot publish in the windowless Crew tests.
+- [x] 3.1 Exclude cached and provisional notices from passive opening without changing publication guards or unrelated editing. Exercise cold and cached frames with both read orders in `tests/crew-models.test.mjs`; assert no warning or intervening gap before Workers on a healthy load.
+- [x] 3.2 Replace the delayed-discovery test's expectation of a checking message with quiet pending frames and confirmed failure feedback. Cover persistent problems after settlement and ensure unverified Coordinator edits cannot publish in the windowless Crew tests.

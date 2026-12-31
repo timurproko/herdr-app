@@ -16,6 +16,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **AND** a healthy result leaves Workers in place, while confirmed read failures and persistent problems still show their normal remedies once the relevant reads settle
 - **AND** profile detection neither blocks unrelated editing nor permits an unverified Coordinator change to be saved
 - **AND** manual Refresh likewise shows no temporary checking line or extra gap while profile detection runs
+- **AND** when policy returns before detection, the same saved CLI keeps its last confirmed caption and icon on that machine, even across repeated reopens; partial reads cannot replace the confirmed snapshot
 
 #### Scenario: Coordinator needs attention
 - **WHEN** launch edits are pending or the saved plan is blocked

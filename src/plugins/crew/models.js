@@ -109,7 +109,8 @@ function project(s) {
   const uses=workerUses(groups);
   s.changes=actions(s.base,s.draft,saved.policy.coordinatorLaunch,launch);
   const pending=s.changes.some(c=>c.op==='set-coordinator-launch');
-  const issue=profileIssue(s,preferred);
+  // Pending detection guards an explicit Apply, not passive display or the draft footer.
+  const issue=s.discovering?null:profileIssue(s,preferred);
   const accountNeeded=preferred?.harness==='claude' && !s.accounts.some(a=>a.accountRef===preferred.accountRef);
   const warning=issue??(accountNeeded?PICK:null);
   const {coordinator}=s.facts;
@@ -125,15 +126,17 @@ function project(s) {
   });
   s.invalid=pending && (accountNeeded&&!issue || named(preferred)&&!preferred.harness) ? warning
     : incomplete?'Normal and edited rules need a model. Edited rules also need a description.':null;
+  // Reuse only the same machine's matching display entry, never as evidence of installation.
+  const id=preferred?.harness, last=s.content?.profile??s.pending?.profile;
+  const profile=id ? s.profiles?.find(([key])=>key===id)??(s.discovering&&last?.[0]===id?last:[id,id]) : null;
   s.content = {
     heading:'Coordinator', fields:[
       ['Model', !launch?'Profile settings':preferred==='auto'?'Auto':caption(s,preferred)],
       ['Account', !launch?'From profile':preferred==='auto'?'Automatic':s.login(preferred,true)],
       ['Effort', launch?title(launch.effort):'From profile'],
-      ['Profile', !launch?'Choose model':preferred==='auto'?'From plan':preferred.harness?s.profileName(preferred.harness):'Choose profile'],
+      ['Profile', !launch?'Choose model':preferred==='auto'?'From plan':profile?.[1]??'Choose profile'],
     ],
-    profile:preferred?.harness ? s.profiles?.find(([id])=>id===preferred.harness)??[preferred.harness] : null,
-    warning,effortReason,
+    profile,warning,effortReason,
     omitted:coordinator.omitted?'Crew omitted some coordinator models because the list was too long.':null,
     discovery:failed.length?`Could not refresh models for ${failed.join(', ')}. Showing the last known list.`:
       !s.discovering&&!s.profiles?'Could not check installed profiles. Try Refresh.':null,
@@ -175,10 +178,10 @@ function indexCatalog(s) {
 const displays=new Map();
 export const clearModelDisplays=()=>{displays.clear();clearLaunchNames();};
 const placeholder={heading:'Coordinator',workers:'Workers',
-  fields:['Model','Account','Effort','Profile'].map(label=>[label,'—']),skipped:[],unused:[],
+  fields:['Model','Account','Effort','Profile'].map(label=>[label,'—']),unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
 function remember(machine,d,names){
-  const {heading,workers,fields,profile,skipped,warning,next,columns,unused}=d;
+  const {heading,workers,fields,profile,columns,unused}=d;
   const displayModel=row=>({harness:row.harness,provider:row.provider,model:row.model,effort:row.effort,
     displayName:names.size?names.get(modelLabel(row).key):undefined});
   const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
@@ -186,7 +189,7 @@ function remember(machine,d,names){
     list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
   }));
   displays.delete(machine);
-  displays.set(machine,{heading,workers,fields,profile,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
+  displays.set(machine,{heading,workers,fields,profile,columns,groups,unused:unused.map(displayModel)});
   if(displays.size>8)displays.delete(displays.keys().next().value);
 }
 export function modelSession(machine, current, send, installed) {
@@ -196,7 +199,8 @@ export function modelSession(machine, current, send, installed) {
     s.latest=null;s.facts=facts;s.opening??=facts.saved;
     s.base=globalDefaults(facts.saved.policy);s.draft=copy(s.base);s.launch=copy(facts.saved.policy.coordinatorLaunch);
     s.reconcile=false;indexCatalog(s);project(s);
-    remember(machine,s.content,s.modelNames);s.pending=null;
+    if(!s.discovering)remember(machine,s.content,s.modelNames);
+    s.pending=null;
   }
   async function previewLaunch(changes,expect){
     const preview=()=>client.call('preview',[],{changes});

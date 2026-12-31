@@ -9,6 +9,8 @@ import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
 
+const coordinatorNotices=d=>d ? [d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean) : [];
+
 export function openModels(view,cx,plugin,def,installed) {
   if (view.pluginClosed || view.section!==def.section || !pluginEnabled(plugin)) return;
   const machine = view.settingsMachine ?? null;
@@ -42,9 +44,13 @@ export function openModels(view,cx,plugin,def,installed) {
     },
     refresh(cx,manual=true){
       if(page.dialog||page.busy||!current())return;
-      page.run(cx,()=>page.session.refresh(manual));
+      // Hold only confirmed notices (none on entry) until both reads settle.
+      // A new refresh may supersede a slow profile check, even on this page.
+      const refresh=page.refreshing={notices:page.refreshing?.notices??coordinatorNotices(page.session.content),remaining:2};
+      const settle=()=>{if(--refresh.remaining===0&&page.refreshing===refresh)page.refreshing=null;};
+      page.run(cx,()=>page.session.refresh(manual).finally(settle));
       // Do not hold editing or the page spinner on native CLI detection.
-      cx.spawn(async cx=>{if(current()){await page.session.discover(manual);if(current())cx.notify();}});
+      cx.spawn(async cx=>{if(current()){await page.session.discover(manual).finally(settle);if(current())cx.notify();}});
     },
     run(cx,fn){
       if(!current()||page.busy)return;
@@ -261,12 +267,13 @@ export function modelLists(view,t,cx) {
     session:{content:d,cardOrder:s.cardOrder,accounts:[],efforts:()=>[],modelLabel:s.modelLabel}};
   const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
   if(p.error)return stack.child(description(t,p.error));
+  const notices=page.refreshing?.notices??coordinatorNotices(s.content);
   stack.child(view.heading(t,p.def.title??p.def.label));
   stack.gap(U.gutter)
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
-    .children([...new Set([p.notice,d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
+    .children([...new Set(p.notice?[p.notice,...notices]:notices)].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));
