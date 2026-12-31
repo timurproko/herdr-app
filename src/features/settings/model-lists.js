@@ -79,7 +79,7 @@ function coordinator(t,p) {
     select(t,p,'model-primary',d.fields[0][0],[],null,null,{compact:true,caption:d.fields[0][1],
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
-    select(t,p,'model-reason','Effort',s.efforts(pref?.harness),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
+    select(t,p,'model-reason','Effort',s.efforts(pref?.harness,true),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
     .when(i===0,e=>e.flex_1())
     .when(i===1,e=>accountColumn(e,p.narrow))

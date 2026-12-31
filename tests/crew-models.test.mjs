@@ -1105,7 +1105,11 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   open();await flush();const s=view.modelPage.session;
   assert.deepEqual(Array.from(s.coordinatorChoices,c=>c.entry.model),['claude-opus-5.5','new','claude-opus-5-5','opus']);
   assert.deepEqual(Array.from(s.coordinatorChoices[0].variants,r=>r.harness),['copilot','opencode']);
-  assert.equal(s.profiles[0][0],'future');assert.equal(s.efforts('opencode',true).length,1);
+  assert.equal(s.profiles[0][0],'future');
+  s.setLaunch({preferred:cli('opencode','claude-opus-5.5'),effort:'auto'});
+  menu(renderFrame(),'model-reason');
+  assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto'],'Coordinator dropdown uses coordinator-only efforts');
+  view.modelPage.escape(cx);s.discard();
   assert.equal(JSON.stringify(s.facts.catalog.models),workers);assert.ok(!s.workerChoices.some(c=>c.entry.harness==='future'));
   for(const rows of [[],null,[{}]]){
     replies.catalog.coordinatorModels=rows;await s.refresh();
