@@ -1,0 +1,39 @@
+# One grouped Dependabot pull request a month per ecosystem. Version updates and
+# security updates are separate groups because Dependabot cannot put both kinds in
+# one group: a security group opens its own pull request when a fix appears.
+# Labels are disabled and commits use the chore prefix.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+    labels: []
+    groups:
+      npm-monthly:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: chore
+    labels: []
+    groups:
+      actions-monthly:
+        applies-to: version-updates
+        patterns:
+          - "*"
+      actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
