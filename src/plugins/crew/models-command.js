@@ -198,43 +198,61 @@ export function modelClient(machine, current, send = invoke) {
     if(launchNames.size>8)launchNames.delete(launchNames.keys().next().value);
     return {saved, catalog, coordinator, names, running:inspect.running, plan};
   }
-  // First launch lets the existing legacy gate create the default home.
+  // Plan has no preferred/Auto discriminator. Cross-check the selected route
+  // against the same revision of the saved policy, never against a UI draft.
+  const route=p=>JSON.stringify([p?.harness,p?.provider??null,p?.model,p?.accountRef??null]);
+  const missingAccount=()=>({repair:PICK});
   async function startPlan(present) {
-    try { await probe(); }
-    catch (e) { if (e.preContract || e.absent) return null; throw e; }
+    await probe();
     let plan = await call('plan');
     if (plan.mode === 'legacy') {
       if (!Array.isArray(plan.candidates) || plan.candidates.length || plan.next !== null || plan.blocked !== null) throw failure('read');
-      return null;
+      return {repair:'Choose a coordinator model and profile in Intelligence, then Apply.'};
     }
     for (let attempt = 0; attempt < 2; attempt++) {
       if (plan.mode !== 'managed' || !Array.isArray(plan.candidates)) throw failure('read');
+      if(plan.running?.state==='live')throw Error('A Crew coordinator is already running. Open its existing session.');
       if (!['unowned','inactive'].includes(plan.running?.state)) throw Error('Check the current Crew owner before starting a coordinator.');
-      if (plan.blocked?.code === 'claude-account-required') throw failure('claude-account-required');
+      if(plan.blocked?.code==='claude-account-required')return missingAccount();
+      if(plan.blocked?.code==='no-usable-choice')return {repair:'No saved coordinator choice is usable. Check Profile and Account in Intelligence.'};
       const {revision, choiceToken, next} = plan, row = plan.candidates[next];
-      if (plan.blocked || !Number.isInteger(next) || next < 0 || row?.status !== 'next' ||
+      const identifier=value=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._@:/+-]{0,119}$/.test(value);
+      if (plan.blocked || !Number.isInteger(next) || next < 0 || row?.status !== 'next' || row.reason ||
+          !plan.candidates.slice(0,next).every(c=>c?.status==='skipped') ||
+          (row.effort!=null&&!identifier(row.effort)) || (row.provider!=null&&!identifier(row.provider)) ||
           ![revision,choiceToken].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)) ||
-          !['claude','a1','pi'].includes(row.harness) || typeof row.model !== 'string' || !row.model ||
-          (row.harness !== 'claude' && (!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Settings → Intelligence.');
+          typeof row.harness!=='string'||!/^[a-z0-9][a-z0-9_.+-]{0,79}$/.test(row.harness) || !identifier(row.model) ||
+          (row.harness !== 'claude' && (typeof row.provider!=='string'||!row.provider || row.accountRef != null))) throw Error('Check the coordinator choices in Settings → Intelligence.');
+      const saved=await call('read'), launch=saved.policy?.coordinatorLaunch;
+      if(saved.revision!==revision)throw failure('stale-revision');
+      const auto=launch?.preferred==='auto', preferred=!auto&&route(launch?.preferred)===route(row);
+      if(!launch?.preferred || (!preferred&&!(Array.isArray(launch.backups)&&launch.backups.some(b=>route(b)===route(row)))))throw failure('read');
       const cached=launchNames.get(machine);
       let names=cached?.home===home && cached.revision===revision ? cached.names : undefined;
       let account = 'Provider login';
       if (row.harness === 'claude') {
-        if (!row.accountRef || row.accountRef === 'auto') throw failure('claude-account-required');
+        if (!row.accountRef || row.accountRef === 'auto') return missingAccount();
         const catalog = await call('catalog');
         if (catalog.revision !== revision || !Array.isArray(catalog.accounts)) throw failure('stale-revision');
         if (Array.isArray(catalog.models)) names=catalogNames(coordinatorCatalog(catalog).models);
         account = privateAccounts(catalog.accounts).find(a => a.accountRef === row.accountRef && a.availability === 'saved')?.label;
-        if (!account) throw failure('claude-account-required');
+        if (!account) return missingAccount();
       }
-      const detail = [modelLabel(row, names).caption, account, row.effort].filter(Boolean).join(' · ');
-      if (!await present(detail, attempt ? 'changed' : next ? 'backup' : 'first')) return {cancelled:true};
+      const profile=new Map([['claude','Claude Code'],['a1','a1'],['pi','Pi'],['opencode','OpenCode'],['codex','Codex'],['copilot','Copilot']]).get(row.harness)??row.harness;
+      const effort=row.effort??launch.effort??'auto';
+      if(!identifier(effort))throw failure('read');
+      const skipped=plan.candidates.slice(0,next).map(c=>choiceReason(c.reason).replace(/-/g,' ')).filter(Boolean);
+      const detail=[modelLabel({harness:row.harness,provider:row.provider,model:row.model},names).caption,profile,account,effort==='auto'?'Auto':effort].join(' · ')+
+        (skipped.length?`\nSkipped: ${skipped.join('; ')}`:'');
+      const kind=attempt?'changed':auto?'auto':next||!preferred?'backup':'first';
+      if (!await present(detail,kind)) return {cancelled:true};
       // Check once more after presentation, especially if a dialog was open.
       // Final admission (including races after this check) belongs to Crew.
       plan = await call('plan');
       if (plan.mode !== 'managed' || !['unowned','inactive'].includes(plan.running?.state)) throw failure('stale-revision');
       if (!plan.blocked && plan.choiceToken === choiceToken && plan.revision === revision && plan.next === next &&
-          plan.candidates?.[next]?.status === 'next') return {home,revision,choiceToken};
+          Array.isArray(plan.candidates) && plan.candidates[next]?.status === 'next' && !plan.candidates[next].reason && route(plan.candidates[next])===route(row) &&
+          plan.candidates[next].effort===row.effort) return {home,revision,choiceToken,harness:row.harness};
     }
     throw Error('The coordinator choice changed again. Review Crew Intelligence before starting Crew.');
   }

@@ -1,4 +1,4 @@
-// "Run as crew coordinator" (role id `firstmate`): a profile role bound to the profile key, and the fail-closed launch
+// Preserve legacy `firstmate` data independently of the dedicated fail-closed Coordinator launch
 // gate behind it. Everything is a fixture: fake shared state, a fake hc table, a fake Core.
 // No agent, terminal, core, Firstmate script or machine is touched.
 import assert from 'node:assert/strict';
@@ -102,7 +102,7 @@ async function load(file, deps, context) {
   // One launch list: shown profiles, plus crew ones hidden from + while Crew is on (their pill is on the row).
   {
     const list = [{ key: 'terminal', show: true }, { key: 'a', show: true }, { key: 'b', show: false, role: 'firstmate' }, { key: 'c', show: false }];
-    same(p.launchList(list, ['firstmate']).map(x => x.key), ['terminal', 'a', 'b']);
+    same(p.launchList(list, ['firstmate']).map(x => x.key), ['terminal', 'a']);
     same(p.launchList(list, []).map(x => x.key), ['terminal', 'a'], 'Crew off: only what + shows');
   }
   // Launching from Profiles is plain; the same object under Crew keeps its role.
@@ -119,15 +119,15 @@ async function load(file, deps, context) {
   const a = await load('src/shared/profile-actions.js', deps, ctx);
   world = [{ id: 'pc2/space', machine: 'pc2', active: true, tabs: [{ id: 'pc2/tab', active: true }] }];
   const coordinator = { key: 'custom-fm', name: 'A1 — Firstmate', command: 'a1', configuredArgs: [], available: true, role: 'firstmate' };
-  const other = { key: 'custom-fm2', name: 'Second', command: 'a1', configuredArgs: [], available: true, role: 'firstmate' };
+  const coordinate=()=>a.launchCoordinator('pc2/space','pc2');
   const plain = { key: 'custom-a1', name: 'a1', command: 'a1', configuredArgs: [], available: true, role: null };
-  a.launchSpaceProfile(coordinator, 'pc2/space', 'pc2');
+  coordinate();
   let jobs = shared.get('custom.profile-launches');
-  assert.equal(jobs.length, 1);
-  same({ machine: jobs[0].machine, space: jobs[0].space, role: jobs[0].role, profile: jobs[0].profile, argv: jobs[0].argv, cwd: jobs[0].cwd },
-    { machine: 'pc2', space: 'pc2/space', role: 'firstmate', profile: 'custom-fm', argv: ['a1'], cwd: 'D:/somewhere/else' }, 'The click captures the exact machine/space/profile; cwd is only the space folder until the gate resolves the home');
-  a.launchSpaceProfile(coordinator, 'pc2/space', 'pc2');
-  a.launchSpaceProfile(other, 'pc2/space', 'pc2');
+  assert.equal(jobs.length,1);
+  const {token,expiresAt,...captured}=jobs[0];
+  same(captured,{phase:'queued',machine:'pc2',space:'pc2/space',originTab:'pc2/tab',shell:['bash'],kind:'coordinator',name:'Coordinator'});
+  coordinate();
+  world[0].id='pc2/other';a.launchCoordinator('pc2/other','pc2');world[0].id='pc2/space';
   assert.equal(shared.get('custom.profile-launches').length, 1, 'Repeated clicks and a second marked profile cannot queue another coordinator while one is pending');
   a.launchSpaceProfile(plain, 'pc2/space', 'pc2');
   jobs = shared.get('custom.profile-launches');
@@ -142,12 +142,12 @@ async function load(file, deps, context) {
   // Focus moved to another space after the click: the queued job still names the original.
   world = [{ id: 'pc2/other', machine: 'pc2', active: true, tabs: [] }, { id: 'pc2/space', machine: 'pc2', active: false, tabs: [] }];
   assert.equal(shared.get('custom.profile-launches')[0].space, 'pc2/space');
-  a.launchSpaceProfile(coordinator, 'pc2/space', 'pc2');
+  coordinate();
   assert.equal(shared.get('custom.profile-launches').length, 2, 'An inactive captured space cannot be launched into');
   // Done jobs release the lease.
   shared.set('custom.profile-launches', shared.get('custom.profile-launches').map(j => ({ ...j, phase: 'done' })));
   world = [{ id: 'pc2/space', machine: 'pc2', active: true, tabs: [] }];
-  a.launchSpaceProfile(coordinator, 'pc2/space', 'pc2');
+  coordinate();
   assert.equal(shared.get('custom.profile-launches').filter(j => j.phase === 'queued').length, 1);
 }
 
@@ -155,6 +155,7 @@ async function load(file, deps, context) {
 {
   let state, world, execs, notifications, gateCalls, gateResult;
   const api = {
+    pluginGateReady:()=>true,
     pluginTransform: async (_n, argv) => [argv[0], '--session-color', 'cyan', ...argv.slice(1)],
     pluginGate: async (name, context) => { gateCalls.push([name, context]); return gateResult; },
     shared: k => state.get(k), setShared: (k, v) => state.set(k, v), spaces: () => world, machines: () => [{ name: 'pc2', layout: 'ready' }],
@@ -165,7 +166,7 @@ async function load(file, deps, context) {
   const source = fs.readFileSync(path.join(root, 'src/features/tabs/profile-launches.js'), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/export /g, '');
   vm.runInContext(source + '\nglobalThis.start=startProfileLaunches;globalThis.roleLaunch=roleLaunch;', context);
   const cx = { spawn: fn => jobs.push(fn), sleep: async () => {} }; let jobs = [];
-  const setup = role => { state = new Map([['custom.profile-launches', [{ token: 't', phase: 'queued', expiresAt: Date.now() + 60000, machine: 'pc2', space: 'pc2/space', originTab: 'pc2/tab', name: 'A1 — Firstmate', profile: 'custom-fm', role, shell: ['bash'], argv: ['a1'], cwd: 'D:/space-folder' }]]]); world = [{ id: 'pc2/space', machine: 'pc2', active: true, tabs: [{ id: 'pc2/tab', active: true }] }]; execs = []; notifications = []; gateCalls = []; jobs = []; };
+  const setup = role => { state = new Map([['custom.profile-launches', [{ token: 't', phase: 'queued', expiresAt: Date.now() + 60000, machine: 'pc2', space: 'pc2/space', originTab: 'pc2/tab', name: 'A1 — Firstmate', profile: 'custom-fm', kind:role?'coordinator':null, shell: ['bash'], argv: ['a1'], cwd: 'D:/space-folder' }]]]); world = [{ id: 'pc2/space', machine: 'pc2', active: true, tabs: [{ id: 'pc2/tab', active: true }] }]; execs = []; notifications = []; gateCalls = []; jobs = []; };
   const drain = async () => { while (jobs.length) await jobs.shift()(cx); };
   const payload = () => JSON.parse(execs[0][1].at(-1));
 
@@ -174,20 +175,15 @@ async function load(file, deps, context) {
   context.start({}, cx); await drain();
   assert.equal(execs.length, 0, 'A refused role launch never reaches the launch worker');
   assert.equal(state.get('custom.profile-launches')[0].phase, 'failed');
-  assert.equal(notifications.length, 1); assert.match(notifications[0].title, /as crew coordinator/); assert.match(notifications[0].body, /turned off/);
-  same(gateCalls[0][0], 'profile.role.firstmate');
-  same({ machine: gateCalls[0][1].machine, space: gateCalls[0][1].space, profile: gateCalls[0][1].profile, argv: gateCalls[0][1].argv }, { machine: 'pc2', space: 'pc2/space', profile: 'custom-fm', argv: ['a1'] }, 'The gate sees the captured request, not the current focus');
-
-  // Prepared: home folder becomes cwd, labels travel, argv stays literal (color transform still applies after the gate).
-  setup('firstmate'); gateResult = { ok: true, plugin: 'firstmate', value: { cwd: 'D:\\Git\\firstmate', labels: { 'custom.firstmate.home': 'abcd1234', 'custom.firstmate.revision': 'f'.repeat(40) }, env: { PATH: 'C:\\shim;C:\\Windows', FM_BACKEND: 'hc' }, argv: ['something-else'] } };
-  context.start({}, cx); await drain();
-  assert.equal(execs.length, 1); assert.equal(execs[0][2].on, 'pc2');
-  const sent = payload();
-  assert.equal(sent.cwd, 'D:\\Git\\firstmate', 'The coordinator starts in its home, never in the space folder with a cd afterwards');
-  assert.equal(sent.role, 'firstmate'); same(sent.labels, { 'custom.firstmate.home': 'abcd1234', 'custom.firstmate.revision': 'f'.repeat(40) });
-  same(sent.env, { PATH: 'C:\\shim;C:\\Windows', FM_BACKEND: 'hc' }, 'The scoped environment reaches the worker');
-  same(sent.argv, ['a1', '--session-color', 'cyan'], 'A gate cannot replace the literal command; optional transforms remain independent');
-  assert.equal(state.get('custom.profile-launches')[0].phase, 'done');
+  assert.equal(notifications.length, 1); assert.match(notifications[0].title, /Coordinator/); assert.match(notifications[0].body, /turned off/);
+  same(gateCalls[0][0], 'crew.coordinator');
+  same(gateCalls[0][1],{machine:'pc2',space:'pc2/space',token:'t'},'Gate receives no profile or arguments');
+  const repairs=[];api.openSettings=p=>repairs.push(p);
+  setup('firstmate');gateResult={ok:true,plugin:'crew',value:{managed:{repair:'Choose a model'}}};
+  context.start({},cx);await drain();same(repairs,[{section:'intelligence',intelligenceMachine:'pc2'}]);assert.equal(execs.length,0);
+  for(const stale of [()=>world[0].active=false,()=>world[0].tabs[0].active=false,()=>api.pluginGateReady=()=>false,()=>state.get('custom.profile-launches')[0].expiresAt=0]){
+    setup('firstmate');context.start({},cx);stale();await drain();assert.equal(gateCalls.length,0);assert.equal(execs.length,0);api.pluginGateReady=()=>true;
+  }
 
   // A managed gate supplies plan facts, never replacement argv, transforms or login flags.
   const managed = {home:'D:\\Crew Home', revision:'a'.repeat(64), choiceToken:'b'.repeat(64)};
@@ -196,6 +192,7 @@ async function load(file, deps, context) {
   state.get('custom.profile-launches')[0].argv.push('--resume','old','--model','old','--auth','old','prompt');
   context.start({},cx); await drain();
   same(payload().argv,['crew','coordinator','launch','--home',managed.home,'--expect',managed.revision,'--new','--choice',managed.choiceToken]);
+  assert.equal(execs[0][2].on,'pc2');assert.equal(payload().profile,undefined);assert.equal(payload().cwd,value.cwd);
   same(payload().env,{PATH:value.env.PATH}); same(payload().shell,['bash']);
   assert.ok(!JSON.stringify(state.get('custom.profile-launches')).includes(managed.choiceToken));
   for (const bad of [{cancelled:true},{...managed,home:'D:\\elsewhere'},{...managed,choiceToken:'bad'}]) {
@@ -214,17 +211,17 @@ async function load(file, deps, context) {
   cx.timer = {after:()=>({cancel(){}})};
   assert.equal(context.presentChoice(owner,cx,synthetic,'model · account','first'),true);
   assert.equal(dialogs.length,0); assert.equal(notifications.at(-1).body,'model · account');
-  for (const kind of ['backup','changed']) {
+  for (const kind of ['backup','auto','changed']) {
     const answer = context.presentChoice(owner,cx,synthetic,'model · account',kind);
     const {request,changed} = dialogs.at(-1).props;
-    assert.equal(changed,kind==='changed');
+    assert.equal(changed,kind==='changed');assert.equal(dialogs.at(-1).props.auto,kind==='auto');
     owner.profileDecisions.get(request)(changed);
     assert.equal(await answer,changed); assert.equal(owner.profileDecisions.size,0);
   }
 
   // Malformed gate output is a refusal too.
   for (const value of [{ cwd: '' }, { cwd: 'D:/x', labels: { 'herdr.space': 'hijack' } }, { cwd: 'D:/x', labels: { 'custom.firstmate.home': 'bad\nvalue' } }, { cwd: 'D:/x', env: { HOME: 'C:/elsewhere' } }, { cwd: 'D:/x', env: { PATH: 'a\nb' } }, null]) {
-    setup('firstmate'); gateResult = { ok: true, plugin: 'firstmate', value };
+    setup('firstmate'); gateResult = { ok: true, plugin: 'crew', value:{managed,...value} };
     context.start({}, cx); await drain();
     assert.equal(execs.length, 0, `Rejected gate output: ${JSON.stringify(value)}`); assert.equal(state.get('custom.profile-launches')[0].phase, 'failed');
   }
@@ -238,7 +235,7 @@ async function load(file, deps, context) {
   same(Object.keys(plain).sort(), ['argv', 'cwd', 'profile', 'shell', 'space', 'stage']); assert.equal(plain.cwd, 'D:/space-folder');
 
   // Two mounted copies (two windows / a remounted view) cannot replay one role job, and done jobs never relaunch.
-  setup('firstmate'); gateResult = { ok: true, plugin: 'firstmate', value: { cwd: 'D:/fm', labels: {} } };
+  setup('firstmate'); gateResult = { ok: true, plugin: 'crew', value };
   context.start({}, cx); context.start({}, cx); await drain();
   assert.equal(execs.length, 1, 'One launch for one token across copies');
   context.start({}, cx); await drain(); assert.equal(execs.length, 1, 'A done job is never replayed');
@@ -277,16 +274,17 @@ async function load(file, deps, context) {
     assert.fail('The gate never runs installers: ' + script.slice(0, 60));
   };
   const plans = [], presented = [], revision = 'a'.repeat(64);
+  let launch;
   const modelExec = async (command,args,options) => {
     assert.equal(command,'node');
     if (!crew.contract) { assert.ok(args.includes('--capabilities')); return {code:64}; }
     assert.equal(options.on,'pc2');
-    const verb = args.includes('--capabilities') ? 'cap' : args.includes('catalog') ? 'catalog' : 'plan';
+    const verb = args.includes('--capabilities') ? 'cap' : args.includes('catalog') ? 'catalog' : args.includes('read')?'read':'plan';
     if (verb === 'cap' && crew.homeError) return {code:crew.homeError};
     if (verb !== 'cap') assert.ok(args.includes('D:\\Chosen home'));
     const reply = verb === 'cap' ? {capability:'dispatch',explicitHome:true,actions:['read','catalog','preview','apply','restore'],coordinator:['inspect','plan','launch']}
       : verb === 'catalog' ? {accounts:['one','two'].map((suffix,i)=>({label:`example@${suffix}.invalid`,availability:'saved',accountRef:`ref${i}`}))}
-      : plans.shift();
+      : verb==='read'?{policy:{coordinatorLaunch:launch}}:plans.shift();
     if (!reply) return {code:1,stderr:'private'};
     return {code:0,stdout:JSON.stringify({root:'D:\\Chosen home',folder:'D:\\Chosen home\\coordinator',reply:{version:1,ok:true,revision,...reply}})};
   };
@@ -294,9 +292,9 @@ async function load(file, deps, context) {
   const { r, f } = await loadMod({ host, mod: 'custom-tabs', modules: { 'space-color-state.js': 'src/shared/space-color-state.js' },
     entry: 'import * as r from "./plugins.js"; import * as f from "./plugins/crew/plugin.js"; export {r,f};' });
   const plugin = r.pluginById('crew');
-  assert.equal(typeof plugin.gates['profile.role.firstmate'], 'function');
-  const request = (over = {}) => ({ machine: 'pc2', space: 'pc2/space', profile: 'custom-fm', argv: ['a1'], cwd: 'D:/space', token: 't', ...over });
-  const gate = over => r.pluginGate('profile.role.firstmate', request(over));
+  assert.equal(typeof plugin.gates['crew.coordinator'], 'function');
+  const request = (over = {}) => ({ machine: 'pc2', space: 'pc2/space', token: 't', ...over });
+  const gate = over => r.pluginGate('crew.coordinator', request(over));
 
   let g = await r.pluginGate('profile.role.nothing', request());
   assert.equal(g.ok, false); assert.match(g.reason, /No plugin provides/);
@@ -306,14 +304,12 @@ async function load(file, deps, context) {
   // The coordinator runs on the profile's own machine, whatever machine Settings shows:
   // that setting only chooses whose checklist is looked at.
   const asksOn = () => hcCalls.filter(a => a[0] === 'exec').map(a => a[1] === '--on' ? a[2] : null);
-  hcCalls.length = 0; g = await gate(); assert.equal(g.ok, true, g.reason);
+  hcCalls.length = 0; g = await gate(); assert.equal(g.ok,false);assert.match(g.reason,/update/);
   assert.ok(asksOn().length > 0 && asksOn().every(m => m === 'pc2'), 'Settings on this computer; profile on pc2: crew is checked and started on pc2');
   r.setPluginSetting(plugin, 'machine', 'pc2');
-  hcCalls.length = 0; g = await gate({ machine: null }); assert.equal(g.ok, true, g.reason);
+  hcCalls.length = 0; g = await gate({ machine: null }); assert.equal(g.ok,false);assert.match(g.reason,/update/);
   assert.ok(asksOn().length > 0 && asksOn().every(m => m === null), 'Settings on pc2; profile on this computer: crew is checked and started here');
   assert.equal(r.pluginSetting(plugin, 'machine'), 'pc2', 'A launch never changes the setting');
-  // Agent-agnostic, but only for commands the tool knows; wrappers are not supported by ticking a box.
-  for (const argv of [['vim'], ['C:\\tools\\wrapper.cmd', 'a1'], ['bash', '-c', 'a1']]) { g = await gate({ argv }); assert.equal(g.ok, false); assert.match(g.reason, /a1, pi and claude commands/, argv.join(' ')); }
   machines = [{ name: 'pc2', state: 'disconnected' }];
   g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /disconnected/);
   machines = [{ name: 'pc2', state: 'connected', version: '0.1.19' }];
@@ -321,42 +317,7 @@ async function load(file, deps, context) {
   const tool = crew.tool; crew.tool = '';
   g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /not installed on pc2\. Install it in Settings/, 'A missing tool is a setup action, never an install at launch');
   crew.tool = tool;
-  terminals = [{ address: 'pc2/t9', state: 'live', labels: { 'custom.crew.home': '1' } }];
-  g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /already running on pc2 \(pc2\/t9\)/, 'An existing coordinator is offered, not replaced');
-  terminals = [{ address: 't9', state: 'live', labels: { 'custom.crew.home': '1' } }, { address: 'pc2/t3', state: 'finished' }];
-  scripts.length = 0;
-  for (const argv of [['a1'], ['pi'], ['claude'], ['C:\\Users\\u\\AppData\\Roaming\\npm\\a1.cmd', '--session-color', 'cyan']]) {
-    g = await gate({ argv }); assert.equal(g.ok, true, `A coordinator on another machine or a finished one does not block: ${argv[0]}`);
-  }
-  // The coordinator starts in the folder the tool names: ~/.crew/crew, so its space is called crew.
-  same(g.value, { cwd: 'C:\\Users\\u\\.crew\\crew', labels: { 'custom.crew.home': '1', 'custom.crew.version': '0.1.0+6c6b3f77abcd', 'custom.crew.profile': 'custom-fm' }, env: { PATH: crew.tool + ';' + crew.path } });
-  assert.ok(scripts.includes('init'), 'The tool is asked for its home at every launch; creating or moving it is the tool\'s decision');
-  // A tool from before `crew home` cannot answer: its existing home is used where it is.
-  crew.oldTool = true; crew.legacy = true;
-  g = await gate(); assert.equal(g.ok, true); assert.equal(g.value.cwd, 'C:\\Users\\u\\.crew\\home');
-  crew.old = 'crew';
-  g = await gate(); assert.equal(g.value.cwd, 'C:\\Users\\u\\.crew\\crew');
-  crew.legacy = false; delete crew.old;
-  crew.home = false;
-  g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /Update the crew tool/, 'No home and a tool that cannot make one: say what to do');
-  crew.oldTool = false; crew.home = true;
-  // The Claude account travels to the tool as CREW_CLAUDE_ACCOUNT: the chosen one while it is
-  // still saved on that machine, otherwise the first saved one; never a value that is not in
-  // the machine's own list, and nothing when the machine has no account switcher.
-  crew.accounts = 'helper=1\r\n1. me@example.com  (Team, team)\r\n2. other@example.org  (Org, max)\r\n';
-  g = await gate(); assert.equal(g.ok, true); same(g.value.env, { PATH: crew.tool + ';' + crew.path, CREW_CLAUDE_ACCOUNT: 'me@example.com' }, 'Nothing chosen: the first saved account');
-  r.setPluginSetting(plugin, 'claudeAccount', 'other@example.org');
-  g = await gate(); assert.equal(g.value.env.CREW_CLAUDE_ACCOUNT, 'other@example.org');
-  r.setPluginSetting(plugin, 'claudeAccount', "x'; rm -rf ~");
-  g = await gate(); assert.equal(g.ok, true); assert.equal(g.value.env.CREW_CLAUDE_ACCOUNT, 'me@example.com', 'A stored value that is not a saved account never reaches a shell');
-  r.setPluginSetting(plugin, 'claudeAccount', '');
-  crew.accounts = 'helper=\r\n';
-  g = await gate(); assert.equal(g.ok, true); same(Object.keys(g.value.env), ['PATH']);
-  // The home is created at the first launch, and a failure to create it refuses the launch.
-  crew.home = false; crew.initFails = 'disk full';
-  g = await gate(); assert.equal(g.ok, false); assert.match(g.reason, /Could not create the crew home on pc2: disk full/);
-  crew.initFails = null; scripts.length = 0;
-  g = await gate(); assert.equal(g.ok, true); assert.equal(scripts.filter(s => s === 'init').length, 1); assert.equal(crew.home, true);
+  assert.ok(!scripts.includes('init')&&!scripts.includes('accounts'),'No legacy home creation or login discovery');
   assert.ok(hcCalls.every(a => a[0] === 'machine' || a[0] === 'ls' || a[0] === 'exec' && a.includes('powershell')), 'Only existing machine, terminal and PowerShell probes go through hc');
   crew.contract = true;
   crew.home = false; scripts.length = 0;
@@ -364,31 +325,37 @@ async function load(file, deps, context) {
   g = await gate(); assert.equal(g.ok,false); assert.match(g.reason,/Check the Crew home/);
   assert.equal(crew.home,false); assert.ok(!scripts.includes('init'));
   crew.homeError = 67; // confirmed first run with no explicit home
-  g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
-  assert.equal(crew.home,true); assert.equal(scripts.filter(s=>s==='init').length,1);
-  assert.equal(g.value.cwd,'C:\\Users\\u\\.crew\\crew'); assert.equal(g.value.labels['custom.crew.home'],'1');
+  g=await gate();assert.equal(g.ok,false);assert.match(g.reason,/Set up/);
+  assert.equal(crew.home,false);assert.ok(!scripts.includes('init'));
   delete crew.homeError;
-  plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g = await gate(); assert.equal(g.ok,true,g.reason); assert.ok(!g.value.managed);
-  // A shell may retain the label after `crew end`. Only legacy uses it as a guard.
+  plans.push({mode:'legacy',candidates:[],next:null,blocked:null});g=await gate();assert.match(g.value.managed.repair,/Intelligence/);
   terminals = [{address:'pc2/old-shell', state:'live',labels:{'custom.crew.home':'1'}}];
-  plans.push({mode:'legacy',candidates:[],next:null,blocked:null}); g=await gate();
-  assert.equal(g.ok,false); assert.match(g.reason,/already running/);
   const start = (accept=true) => gate({presentChoice:(detail,kind)=>{presented.push([detail,kind]);return accept;}});
   const first = {mode:'managed',running:{state:'inactive'},choiceToken:'c'.repeat(64),next:0,
     candidates:[{harness:'claude',model:'opus',status:'next',accountRef:'ref1'}]};
-  const backup = {...first,choiceToken:'d'.repeat(64),next:1,candidates:[{status:'skipped'},{harness:'pi',provider:'demo',model:'other',status:'next'}]};
+  const backup = {...first,choiceToken:'d'.repeat(64),next:1,candidates:[{status:'skipped',reason:'missing-harness'},{harness:'pi',provider:'demo',model:'other',status:'next'}]};
   scripts.length = 0;
   hcCalls.length=0;
+  launch={preferred:first.candidates[0],backups:[backup.candidates[1]],effort:'auto'};
   plans.push(first,first); g = await start(); assert.equal(g.ok,true,g.reason);
   assert.equal(g.value.cwd,'D:\\Chosen home\\coordinator'); assert.equal(g.value.managed.home,'D:\\Chosen home');
   assert.ok(!scripts.includes('init')&&!hcCalls.some(args=>args[0]==='ls'));
-  same(presented,[['Claude Opus · example (2)','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
+  same(g.value.labels,{'custom.crew.home':'1','custom.crew.version':'0.1.0+6c6b3f77abcd','custom.crew.profile':'claude'});
+  same(presented,[['Claude Opus · Claude Code · example (2) · Auto','first']]); assert.equal(g.value.managed.choiceToken,first.choiceToken);
   assert.ok(!scripts.includes('accounts')); same(Object.keys(g.value.env),['PATH']);
-  plans.push(backup); g = await start(false); assert.ok(g.value.managed.cancelled); assert.equal(presented.at(-1)[1],'backup');
+  plans.push(backup); g = await start(false); assert.ok(g.value.managed.cancelled); assert.equal(presented.at(-1)[1],'backup');assert.match(presented.at(-1)[0],/Skipped: missing harness/);
   plans.push(backup,first,first); g = await start(); assert.equal(g.value.managed.choiceToken,first.choiceToken);
   same(presented.slice(-2).map(p=>p[1]),['backup','changed']);
   assert.ok(!JSON.stringify(presented).includes('@'));
-  for (const bad of [{...first,running:{state:'live'}},{...first,blocked:{code:'claude-account-required'}},{...first,choiceToken:null},{mode:'unknown'},{mode:'legacy'},null]) {
+  for(const harness of ['codex','opencode','copilot','a1','pi']){
+    const row={harness,model:'exact-model',provider:'demo',status:'next',effort:'high'},plan={...first,candidates:[row]};
+    launch={preferred:row,effort:'high'};plans.push(plan,plan);g=await start();assert.equal(g.value.managed.harness,harness);assert.equal(presented.at(-1)[1],'first');
+    launch={preferred:'auto',backups:[row],effort:'high'};plans.push(plan);g=await start(false);assert.ok(g.value.managed.cancelled);assert.equal(presented.at(-1)[1],'auto');
+  }
+  for(const code of ['claude-account-required','no-usable-choice']){
+    plans.push({...first,blocked:{code},next:null});g=await start();assert.ok(g.value.managed.repair);
+  }
+  for (const bad of [{...first,running:{state:'live'}},{...first,running:{state:'unknown'}},first,{...first,choiceToken:null},{mode:'unknown'},{mode:'legacy'},null]) {
     plans.push(bad); g = await start(); assert.equal(g.ok,false); assert.doesNotMatch(g.reason,/private/);
   }
   assert.ok(!scripts.includes('accounts'),'No failed plan falls back to the profile account');
@@ -404,13 +371,10 @@ async function load(file, deps, context) {
     entry: 'import * as r from "./plugins.js"; export {r};' });
   const plugin = r.pluginById('crew');
   assert.equal(plugin.prerequisites.some(x => x.id === 'profiles'), false, 'No Profiles section');
-  const def = plugin.settings.find(s => s.key === 'profiles');
-  same({ type: def?.type, role: def?.role, label: def?.label }, { type: 'profiles', role: 'firstmate', label: 'Profiles' }, 'A Profiles setting that opens the role’s page');
-  assert.equal(typeof plugin.gates['profile.role.firstmate'], 'function', 'Crew owns the role it lists');
-  // The menus offer the Crew section only while exactly one enabled plugin claims the role.
-  assert.equal(r.pluginGateReady('profile.role.firstmate'), false, 'Crew off');
+  assert.equal(r.pluginGateReady('crew.coordinator'), false, 'Crew off');
   r.setPluginEnabled(plugin, true);
-  assert.equal(r.pluginGateReady('profile.role.firstmate'), true, 'Crew on');
+  assert.equal(r.pluginGateReady('crew.coordinator'), true, 'Crew on');
+  assert.equal(r.pluginGateReady('profile.role.firstmate'),false);
   assert.equal(r.pluginGateReady('profile.role.nothing'), false);
   // The Spaces sidebar's Crew tag: the space whose tab runs a live coordinator, only while Crew is on.
   const space = { id: 'coord', tabs: [{ id: 'a' }, { id: 'b' }] };

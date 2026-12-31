@@ -3,9 +3,9 @@ import { View, div, svg, image } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
 import { spaces, panes, props, theme, window, readTextFile, keys, nextCommand } from './host.js';
 import { warmSpaceStartFolder } from './directory.js';
-import { U, slot, menuHeading, menuRow, hotkey, ROLE_LABELS, ROLE_ACTIONS, rolePillButton } from './ui.js';
-import { cachedProfiles, composeProfiles, warmProfiles, PROFILE_ROLES, plainProfile, launchList } from './profiles.js';
-import { launchSpaceProfile, pendingSpaceProfile } from './profile-actions.js';
+import { U, menuHeading, menuRow, hotkey } from './ui.js';
+import { cachedProfiles, composeProfiles, warmProfiles, plainProfile, launchList } from './profiles.js';
+import { launchSpaceProfile, pendingSpaceProfile, launchCoordinator, coordinatorKey } from './profile-actions.js';
 import { pluginGateReady } from './plugins.js';
 const shortcut = name => hotkey(keys().find(k => k.section === 'global' && k.action === name)?.keys);
 export default class SpaceStart extends View {
@@ -41,33 +41,20 @@ export default class SpaceStart extends View {
     const cached = cachedProfiles(this.machine);
     return cached.length ? cached : composeProfiles(this.machine, []);
   }
-  // The roles (Crew) whose plugin is on: a profile in one gets that role's pill on its row.
-  roles() { return PROFILE_ROLES.filter(role => ROLE_LABELS[role] && pluginGateReady(`profile.role.${role}`)); }
-  profileItems() { return launchList(this.allProfiles(), this.roles()); }
+  coordinator() { return pluginGateReady('crew.coordinator'); }
+  profileItems() { return launchList(this.allProfiles()); }
   displayState() {
-    return JSON.stringify([this.profileItems(), this.roles(), pendingSpaceProfile(this.spaceId, this.machine) ?? null]);
+    return JSON.stringify([this.profileItems(), this.coordinator(), pendingSpaceProfile(this.spaceId, this.machine) ?? null]);
   }
-  // The row under the mouse: only it shows its role pill (Start Crew).
-  hover(id, over, cx) {
-    if (over) this.hoverRow = id; else if (this.hoverRow === id) this.hoverRow = null;
-    cx?.notify();
-  }
-  // A fast exit can skip a row's leave event and keep its pill up: leaving the list, or any
-  // move on the page outside it, clears the hovered row too.
-  clearHover(cx) {
-    if (this.hoverRow === null || this.hoverRow === undefined) return;
-    this.hoverRow = null;
-    cx?.notify();
-  }
-  row(t, id, icon, name, action, { enabled = true, hint = '', pill = null } = {}) {
+  row(t, id, icon, name, action, { enabled = true, hint = '' } = {}) {
     // The shared popup-menu row (ui.js), like the + menu's.
-    return menuRow(t, { id, icon, label: name, hint: hint || null, trailing: pill, enabled, dim: false,
-      onClick: () => action(), onHover: (over, cx) => this.hover(id, over, cx) })
+    return menuRow(t, { id, icon, label: name, hint: hint || null, enabled, dim: false,
+      onClick: () => action() })
       .text_size(U.font).text_color(t.foreground);
   }
   render() {
     const t = theme(), space = spaces().find(s => s.id === this.spaceId && (s.machine ?? null) === this.machine);
-    const roles = this.roles(), items = this.profileItems(), terminal = items.find(p => p.key === 'terminal');
+    const items = this.profileItems(), terminal = items.find(p => p.key === 'terminal');
     const profiles = items.filter(p => p.key !== 'terminal');
     // Number keys start the available rows as themselves, in the order shown.
     const available = profiles.filter(p => p.available === true);
@@ -75,14 +62,13 @@ export default class SpaceStart extends View {
     this.displayKey = this.displayState();
     const launch = profile => { if (space && !pendingSpaceProfile(this.spaceId, this.machine)) launchSpaceProfile(profile, this.spaceId, this.machine); };
     const glyph = p => p.icon ? (p.tint ? svg(p.icon).size(U.icon).text_color(t.foreground) : image(p.icon).size(U.icon)) : svg('icons/shell.svg').size(U.icon);
-    // The row starts the profile as itself; its role pill (Crew) starts it in that role.
+    const coordinate=()=>{if(this.coordinator()&&this.shown&&!pendingSpaceProfile(this.spaceId,this.machine))launchCoordinator(this.spaceId,this.machine);};
     const profileRow = (p, id) => {
       const enabled = Boolean(space?.active && !pending && p.available === true);
       return this.row(t, id, glyph(p), p.name, () => launch(plainProfile(p)), {
         enabled, hint: p.key === 'terminal' ? (p.run ? '' : shortcut('tab.new'))
           : p.available === false ? 'not found' : p.available !== true ? 'not checked'
           : available.indexOf(p) < 9 ? String(available.indexOf(p) + 1) : '',
-        pill: roles.includes(p.role) ? rolePillButton(t, { id: `space-start-${p.role}-${p.key}`, label: ROLE_ACTIONS[p.role] ?? ROLE_LABELS[p.role], revealed:this.hoverRow===id, enabled, onClick: () => launch(p) }) : null,
       });
     };
     const heading = (label, id) => menuHeading(t, label).id(id).h(30).flex_none().px(8).pt(8).pb(4);
@@ -90,9 +76,8 @@ export default class SpaceStart extends View {
     return v_flex().id('space-start').size_full().min_h(0).bg(t.background).items_center().justify_center().p(24)
       .track_focus(this.handle)
       .on_mouse_down('left', () => this.handle.focus())
-      .on_mouse_move((_e, cx) => { if (!this.overList) this.clearHover(cx); })
-      .on_hover((over, cx) => { if (!over) this.clearHover(cx); })
       .on_key_down((e, cx) => {
+        if(coordinatorKey(e)&&this.coordinator()&&space?.active&&!pending){cx.stop_propagation();coordinate();return;}
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
         const profile = /^[1-9]$/.test(e.key) ? available[Number(e.key) - 1] : null;
         if (!profile || !space?.active || pending) return;
@@ -100,10 +85,9 @@ export default class SpaceStart extends View {
         launch(plainProfile(profile));
       })
       // Same spacing as the + menu: 4px surface padding, rows U.rowGap apart, same headings.
-      // Only things to start: the terminal and Profiles (a Crew pill on the crew ones).
       .child(v_flex().id('space-start-content').w_full().max_w(308).min_h(0).gap(U.rowGap)
         .p(4).rounded(8).border_1().border_color(t.border).bg(`${t.foreground}03`).text_size(U.font)
-        .on_hover((over, cx) => { this.overList = over; if (!over) this.clearHover(cx); })
+        .when(this.coordinator(),el=>el.child(this.row(t,'space-start-coordinator',svg('mods/custom-settings/agent.svg').size(U.icon).text_color(t.foreground),'Coordinator',coordinate,{hint:'C',enabled:Boolean(space?.active&&!pending)}).tab_index(0)))
         .when(Boolean(terminal), el => el.child(profileRow(terminal, 'space-start-terminal')))
         .when(profiles.length > 0, el => el
           .child(heading('Profiles', 'space-start-profiles-heading'))

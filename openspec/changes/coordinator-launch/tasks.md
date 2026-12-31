@@ -15,11 +15,11 @@
 
 ## 3. Dedicated Coordinator launch in + and Start
 
-- [ ] 3.1 Add a distinct guarded request to the shared launch queue and Tabs controller. Exercise same-machine pending exclusion, stale or inactive spaces, disabled Crew, expiry and ordinary profile isolation in windowless launch fixtures.
-- [ ] 3.2 Use passive home resolution and managed admission only. Cover codex, opencode, copilot and prior harness plans, scoped labels and shell, fixed launch argv, ownership, offline and legacy setup refusals with mocked transports in `tests/firstmate-profile-role.test.mjs` and `tests/crew-models-home.test.mjs`.
-- [ ] 3.3 Show the exact choice and recheck owner, revision and choice token. Cover explicit first choice, Auto at index zero, skipped routes with reasons, confirmed saved backups, changed plans, cancellation, same-machine repair navigation, uncertain startup and no replay in launch fixtures.
-- [ ] 3.4 Replace chips with the first single-line outline-robot Coordinator row above Terminal on both surfaces. Exercise shared menu layout, focused C, ignored repeats/modifiers/text input, plugin gating, pending state, ordinary visibility and 1–9 in Start and menu fixtures. Map any new shared assets or helpers in `customization.json` and check packaged imports.
-- [ ] 3.5 Replace obsolete profile-start instructions in README and `docs/ARCHITECTURE.md` with the managed path, setup and rollback limits, including older Crew policy compatibility.
+- [x] 3.1 Add a distinct guarded request to the shared launch queue and Tabs controller. Exercise same-machine pending exclusion, stale or inactive spaces, disabled Crew, expiry and ordinary profile isolation in windowless launch fixtures.
+- [x] 3.2 Use passive home resolution and managed admission only. Cover codex, opencode, copilot and prior harness plans, scoped labels and shell, fixed launch argv, ownership, offline and legacy setup refusals with mocked transports in `tests/firstmate-profile-role.test.mjs` and `tests/crew-models-home.test.mjs`.
+- [x] 3.3 Show the exact choice and recheck owner, revision and choice token. Cover explicit first choice, Auto at index zero, skipped routes with reasons, confirmed saved backups, changed plans, cancellation, same-machine repair navigation, uncertain startup and no replay in launch fixtures.
+- [x] 3.4 Replace chips with the first single-line outline-robot Coordinator row above Terminal on both surfaces. Exercise shared menu layout, focused C, ignored repeats/modifiers/text input, plugin gating, pending state, ordinary visibility and 1–9 in Start and menu fixtures. Map any new shared assets or helpers in `customization.json` and check packaged imports.
+- [x] 3.5 Replace obsolete profile-start instructions in README and `docs/ARCHITECTURE.md` with the managed path, setup and rollback limits, including older Crew policy compatibility.
 
 ## 4. Crew settings navigation
 

@@ -300,8 +300,8 @@ export async function pluginTransform(name, value, context = {}) {
 // A gate is a REQUIRED moment: exactly one enabled plugin must claim it and return a
 // prepared object, or the feature refuses. Unlike hooks/transforms nothing is swallowed
 // here and there is no "carry on without it": a disabled, missing, duplicated, throwing or
-// empty-handed gate is a refusal with a reason the feature shows. Gates: `profile.role.firstmate`
-// (prepare a role-marked profile launch; `{ machine, space, profile, argv, cwd, token }`).
+// empty-handed gate is a refusal with a reason the feature shows. `crew.coordinator` prepares a managed start
+// from the captured machine, space and request token, never a profile command.
 // Whether a gate would be tried now (exactly one enabled plugin claims it), for a feature
 // deciding what to offer. The gate itself still decides at launch.
 export function pluginGateReady(name) {

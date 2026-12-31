@@ -85,6 +85,7 @@ export default class Settings extends View {
     this.lookPage = this.section === 'look' && props()?.lookPage === 'sidebar' ? 'sidebar' : null;
     const requestedMachine = this.section === 'profiles' ? props()?.profilesMachine
       : this.section === 'terminals' ? (props()?.terminalsMachine === null || typeof props()?.terminalsMachine === 'string' ? props().terminalsMachine : props()?.profilesMachine)
+      : this.section === 'intelligence' ? props()?.intelligenceMachine
       : this.section === 'core' ? props()?.coreMachine
       : props()?.usageMachine;
     this.settingsMachine = requestedMachine === null || typeof requestedMachine === "string" ? requestedMachine : spaces().find(s => s.active)?.machine ?? null;

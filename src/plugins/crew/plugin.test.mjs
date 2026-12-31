@@ -288,7 +288,7 @@ await assert.rejects(fix('crew'), /Could not clone the crew tool/);
 crew.installFails = null; await fix('crew');
 s = await statuses();
 same([s.crew.status, s.crew.detail, s.crew.update], ['ready', '0.1.0 · aaaaaaaaaaaa', false]);
-same([s.home.status, s.home.detail], ['missing', 'Not created yet. It is also created at the first coordinator launch.']);
+same([s.home.status, s.home.detail], ['missing', 'Create the Crew home here before starting Coordinator.']);
 crew.latest = 'bbbbbbbbbbbb'; s = await statuses();
 same([s.crew.status, s.crew.statusLabel, s.crew.detail, s.crew.fix?.label, s.crew.fix?.statusLabel], ['missing', 'Outdated', '0.1.0 · aaaaaaaaaaaa', 'Update', 'Updating'], 'An available update needs attention and keeps the installed description');
 // Revision evidence and routing are independent for this computer and each remote.
@@ -336,7 +336,7 @@ crew.latest = ''; assert.equal((await statuses()).crew.status, 'ready', 'An unre
 await fix('home'); s = await statuses();
 same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew']);
 crew.legacy = true; s = await statuses();
-same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew\\crew (unpacked into C:\\Users\\u\\.crew at the next launch)'], 'A home at the old place is fine and says what will happen');
+same([s.home.status, s.home.detail], ['ready', 'C:\\Users\\u\\.crew\\crew (legacy home; check Crew setup before starting)'], 'A home at the old place is fine and says what will happen');
 crew.legacy = false;
 // The prominent requirement notice does not introduce a revision-age action gate.
 crew.latest = 'bbbbbbbbbbbb';
@@ -347,8 +347,7 @@ impl.exec = async (command, args) => {
   return {code:64}; // known pre-contract usage response
 };
 for (const machine of [null, 'pc2']) {
-  const launch = await f.prepareCoordinatorLaunch({ machine, argv: ['a1'], setting: () => '' });
-  assert.equal(launch.labels['custom.crew.home'], '1', 'An otherwise valid old installation can still launch');
+  await assert.rejects(f.prepareCoordinatorLaunch({machine,setting:()=>''}),/needs an update/,'An old installation cannot launch a literal agent');
 }
 impl.exec = originalExec;
 crew.latest = '';

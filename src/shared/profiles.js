@@ -17,9 +17,8 @@ export function profileRole(key,...sources){if(key==='terminal')return null;for(
 // Profiles order: `order` is roleOrder(machine, role); profiles not in it follow in their usual order.
 export const roleProfiles=(items,role,order=[])=>{const listed=items.filter(p=>p.key!=='terminal'&&p.role===role),rank=p=>{const at=order.indexOf(p.key);return at<0?order.length+listed.indexOf(p):at;};return[...listed].sort((a,b)=>rank(a)-rank(b));};
 export const plainProfile=p=>p.role?{...p,role:null}:p;
-// What a launch list shows (+ menu, Start page): the profiles shown in +, and any in a role whose
-// plugin is on (`roles`), since that role's pill on the row is how it is started.
-export const launchList=(items,roles=[])=>items.filter(p=>p.show||(p.key!=='terminal'&&roles.includes(p.role)));
+// Legacy role flags never force an otherwise hidden row into + or Start.
+export const launchList=items=>items.filter(p=>p.show);
 export function setProfileRole(machine,key,role,on){if(!PROFILE_ROLES.includes(role)||key==='terminal'||!safeKey(key))throw Error('Invalid profile role');updateProfile(machine,key,{[role]:on===true});}
 export function roleOrder(machine,role){const order=profileConfig(machine).roleOrder?.[role];return Array.isArray(order)?order.filter(safeKey):[];}
 export function setRoleOrder(machine,role,keys){if(!PROFILE_ROLES.includes(role)||!Array.isArray(keys))throw Error('Invalid profile role');save(machine,c=>{c.roleOrder={...(c.roleOrder&&typeof c.roleOrder==='object'&&!Array.isArray(c.roleOrder)?c.roleOrder:{}),[role]:[...new Set(keys.filter(safeKey))].slice(0,200)};});}
