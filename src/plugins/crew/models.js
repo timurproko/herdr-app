@@ -132,6 +132,7 @@ function project(s) {
       ['Effort', launch?title(launch.effort):'From profile'],
       ['Profile', !launch?'Choose model':preferred==='auto'?'From plan':preferred.harness?s.profileName(preferred.harness):'Choose profile'],
     ],
+    profile:preferred?.harness ? s.profiles?.find(([id])=>id===preferred.harness)??[preferred.harness] : null,
     warning,effortReason,
     omitted:coordinator.omitted?'Crew omitted some coordinator models because the list was too long.':null,
     discovery:failed.length?`Could not refresh models for ${failed.join(', ')}. Showing the last known list.`:
@@ -177,7 +178,7 @@ const placeholder={heading:'Coordinator',workers:'Workers',
   fields:['Model','Account','Effort','Profile'].map(label=>[label,'—']),skipped:[],unused:[],
   groups:levels.map(([key,label])=>({key,label,effort:'—',rows:[]}))};
 function remember(machine,d,names){
-  const {heading,workers,fields,skipped,warning,next,columns,unused}=d;
+  const {heading,workers,fields,profile,skipped,warning,next,columns,unused}=d;
   const displayModel=row=>({harness:row.harness,provider:row.provider,model:row.model,effort:row.effort,
     displayName:names.size?names.get(modelLabel(row).key):undefined});
   const groups=d.groups.map(({key,number,label,collapsedLabel,effort,rows,list,hint,empty})=>({
@@ -185,7 +186,7 @@ function remember(machine,d,names){
     list:list&&{effort:list.effort,profiles:list.profiles.map(displayModel)}
   }));
   displays.delete(machine);
-  displays.set(machine,{heading,workers,fields,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
+  displays.set(machine,{heading,workers,fields,profile,skipped,warning,next,columns,groups,unused:unused.map(displayModel)});
   if(displays.size>8)displays.delete(displays.keys().next().value);
 }
 export function modelSession(machine, current, send, installed) {
@@ -288,10 +289,10 @@ export function modelSession(machine, current, send, installed) {
   const s={changes:[],publish,pending,discovering:true,profiles:null,
     syncProfiles(){
       if(!inventory){s.profiles=null;return;}
-      const entries=new Map(inventory);
+      const entries=new Map(inventory.entries);
       for(const row of s.facts.coordinator.harnesses)if(row.available===true&&!entries.has(row.harness))
         entries.set(row.harness,row.harness);
-      s.profiles=[...entries];
+      s.profiles=Array.from(entries,([id,label])=>[id,label,inventory.icons.get(id)]);
     },
     async discover(manual){
       const generation=++discovery;s.discovering=true;

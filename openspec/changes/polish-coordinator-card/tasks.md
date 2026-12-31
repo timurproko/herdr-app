@@ -2,9 +2,9 @@
 
 ## 1. Profile icons in both dropdown states
 
-- [ ] 1.1 Share the native executable-to-icon lookup with installed CLI discovery and preserve icon and tint through Crew's inventory merge. Cover hidden, duplicate, machine-specific and probe-only entries in `tests/coordinator-profiles.test.mjs`.
-- [ ] 1.2 Add opt-in icon rendering to the shared Settings dropdown trigger and menu rows. Exercise both icon and text-only choices, trailing checks, labels and keyboard selection with the windowless Settings harness.
-- [ ] 1.3 Connect Profile to the shared program icon renderer, including packaging, cached selection and generic fallback. Cover all six CLI rows, Copilot with and without an icon, pointer and keyboard changes, and icon-free placeholders in `tests/crew-models.test.mjs`.
+- [x] 1.1 Share the native executable-to-icon lookup with installed CLI discovery and preserve icon and tint through Crew's inventory merge. Cover hidden, duplicate, machine-specific and probe-only entries in `tests/coordinator-profiles.test.mjs`.
+- [x] 1.2 Add opt-in icon rendering to the shared Settings dropdown trigger and menu rows. Exercise both icon and text-only choices, trailing checks, labels and keyboard selection with the windowless Settings harness.
+- [x] 1.3 Connect Profile to the shared program icon renderer, including packaging, cached selection and generic fallback. Cover all six CLI rows, Copilot with and without an icon, pointer and keyboard changes, and icon-free placeholders in `tests/crew-models.test.mjs`.
 
 ## 2. Standard Coordinator field spacing
 

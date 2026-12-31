@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {realUi} from './support/panel-kit.mjs';
 import { element, formsHarness, words } from './support/plugin-forms.mjs';
-import { find } from './support/choice-menu.mjs';
+import { find, nodes } from './support/choice-menu.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
@@ -26,10 +26,18 @@ const h = await formsHarness({exec:async (name,args,options)=>{
   if (offline) throw Error('private transport error');
   if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
-}},null,{'ui.js':'src/ui/ui.js','gpui-kit':{div:element,image:element,svg:name=>element().asset(name)}});
+}},null,{'ui.js':'src/ui/ui.js','gpui-kit':{div:element,image:name=>element().bitmap(name),svg:name=>element().asset(name)}});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
 const installed=[['claude','Claude Code'],['a1','a1'],['pi','Pi'],['codex','Codex'],['opencode','OpenCode'],['copilot','Copilot']];
-ui.provideProfiles({installed:async()=>installed});
+const icons=new Map([['claude',{icon:'crab.png',tint:false}],['codex',{icon:'badge.png',tint:false}],
+  ['pi',{icon:'pi.svg',tint:true}],['opencode',{icon:'open.svg',tint:true}]]);
+ui.provideProfiles({installed:async()=>({entries:installed,icons})});
+function profileGlyph(tree,expected){
+  const glyphs=nodes(tree.kids[0]).flatMap(n=>n.attrs.bitmap??n.attrs.asset??[]);
+  assert.deepEqual(glyphs,expected?[expected]:[]);
+  if(expected)assert.ok(nodes(tree.kids[0]).some(n=>n.attrs.size?.[0]===16 &&
+    (expected.endsWith('.png')?n.attrs.bitmap:n.attrs.asset&&n.attrs.text_color)));
+}
 registry.setPluginEnabled(plugin,true);
 view.section='intelligence';ui.initPlugins(view,cx);
 const render=()=>ui.pluginTextPage(view,{},cx), show=()=>words(render());
@@ -55,7 +63,7 @@ function onlyFields(tree){
   assert.deepEqual(card.kids.flatMap(line=>line.kids.map(field=>words(field)[0])),['Model','Account','Effort','Profile']);
   assert.ok(!find(tree,'model-order')&&!words(card).includes('Fallback order'));
 }
-onlyFields(cold);
+onlyFields(cold);profileGlyph(find(cold,'model-profile'),null);
 assert.deepEqual(words(find(cold,'model-unused').kids[0]),['Not in use']);
 for(const id of ['model-primary','model-login','model-reason','model-profile','model-reset',...['0','1','2','3'].map(i=>`group-${i}-add`)]){
   assert.equal(find(cold,id).attrs.disabled[0],true,id);
@@ -391,6 +399,8 @@ for(const id of ['model-reason','group-2-effort','model-2-1-effort']){
   assert.ok(find(options(renderFrame(),id),`${id}-0`),`${id} opens its option rows`);
 }
 menu(renderFrame(),'model-login');
+assert.equal(find(render(),'model-login').kids.length,2,'Text-only trigger has only label and chevron');
+assert.equal(find(render(),'model-login-0').kids.length,1,'No empty icon slot for text options');
 const loginWords=words(options(renderFrame(),'model-login'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
@@ -467,6 +477,7 @@ close();assert.equal(ui.pluginTextOpen(view),false);
 global.levels.hard.default=list(worker('hard-only'));
 open();const warm=renderFrame(), loading=view.modelPage;
 stableStart(warm.kids[0]);assert.ok(loading.busy&&find(warm,'model-2-0-model'));
+profileGlyph(find(warm,'model-profile'),'crab.png');
 checkGrid(loading,warm,900);
 assert.ok(!words(warm).includes('Claude Hard Only'));
 assert.ok(!find(warm,'models-apply')&&!loading.session.facts);
@@ -502,6 +513,11 @@ assert.equal(view.modelPage.busy,false);
 assert.ok(!find(renderFrame(),'group-2-add')&&!ui.pluginTextChanged(view));
 assert.equal(view.modelPage.session.facts,undefined);close();delete replies.plan.revision;
 const blockedPlan=replies.plan, storedLaunch=policy.coordinatorLaunch;
+policy.coordinatorLaunch={preferred:{harness:'gone',model:'opus'},backups:[],effort:'auto'};
+open();await flush();
+assert.deepEqual(words(find(render(),'model-profile')),['gone']);
+profileGlyph(find(render(),'model-profile'),'icons/shell.svg');
+assert.ok(!view.modelPage.session.profiles.some(([id])=>id==='gone'));close();
 policy.coordinatorLaunch={preferred:'auto',backups:[storedLaunch.preferred],effort:'auto'};
 replies.plan={...blockedPlan,candidates:[{...storedLaunch.preferred,status:'skipped',reason:'Pick a Claude account for the coordinator'}]};
 open();await flush();assert.ok(find(render(),'model-login').attrs.disabled[0]);
@@ -608,11 +624,22 @@ assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('GPT-6.2 Sol')
 key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');
 assert.deepEqual({...draft.launch.preferred},{harness:null,provider:'openai-codex',model:'gpt-6.2-sol'});
 assert.equal(draft.invalid,'Choose a profile.');
+profileGlyph(find(render(),'model-profile'),null);
 key(render(),'model-profile','enter');
-assert.deepEqual(words(options(render(),'model-profile')),installed.map(([,label])=>label));
+const profileMenu=options(render(),'model-profile');
+assert.deepEqual(words(profileMenu),installed.map(([,label])=>label));
+for(const [i,[id,label]] of installed.entries()){
+  const row=find(profileMenu,`model-profile-${i}`);
+  assert.equal(row.attrs.accessibility_label[0],label);
+  profileGlyph(row,icons.get(id)?.icon??'icons/shell.svg');
+}
 key(render(),'model-profile-options','down');key(render(),'model-profile-options','down');key(render(),'model-profile-options','enter');
 assert.equal(draft.launch.preferred.harness,'pi');assert.equal(draft.invalid,null);
-menu(renderFrame(),'model-profile');click(render(),'model-profile-1');assert.equal(draft.launch.preferred.harness,'a1');
+profileGlyph(find(render(),'model-profile'),'pi.svg');
+menu(renderFrame(),'model-profile');
+assert.match(find(render(),'model-profile-2').kids.at(-1).attrs.asset[0],/\/check.svg$/);
+click(render(),'model-profile-1');assert.equal(draft.launch.preferred.harness,'a1');
+profileGlyph(find(render(),'model-profile'),'icons/shell.svg');
 pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');noMatches(picker());click(picker(),'model-cancel');
 assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
 key(render(),'group-1-add','enter');view.modelPage.dialog.input.set_value('pi');
@@ -642,6 +669,7 @@ close();
 for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
   policy.coordinatorLaunch=launch;open();await flush();
   const caption=launch?'Auto':'Profile settings';
+  profileGlyph(find(render(),'model-profile'),null);
   if(launch){assert.deepEqual(words(find(renderFrame(),'model-login')),['Automatic']);assert.deepEqual(words(find(renderFrame(),'model-profile')),['From plan']);}
   assert.deepEqual(words(find(renderFrame(),'model-primary')),[caption]);
   pickModel();assert.ok(!words(picker()).includes(caption));
@@ -1113,7 +1141,9 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   replies.catalog.coordinatorModels=[{...cli('copilot','claude-opus-5.5'),displayName:'Copilot Named',efforts:['auto','minimal']},cli('claude','claude-opus-5-5','anthropic'),
     cli('claude','opus','anthropic'),cli('opencode','claude-opus-5.5'),{...cli('future','new'),coordinator:'signed-out',saved:true}];
   replies.catalog.coordinatorHarnesses=['claude','copilot','opencode','future'].map(harness=>({harness,efforts:['auto']}));
-  ui.provideProfiles({installed:async()=>[['future','Future'],...installed]});
+  replies.catalog.coordinatorHarnesses[1].available=true;
+  ui.provideProfiles({installed:async()=>({entries:[['future','Future'],...installed.filter(([id])=>id!=='copilot')],
+    icons:new Map([...icons,['copilot',{icon:'copilot.svg',tint:true}]])})});
   replies.catalog.coordinatorHarnesses[2].effortReason='No effort option.';
   replies.catalog.coordinatorReasons={'signed-out':'it is not signed in for this provider.'};
   replies.catalog.coordinatorOmitted={};
@@ -1126,7 +1156,11 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   menu(renderFrame(),'model-reason');
   assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto'],'Coordinator dropdown uses coordinator-only efforts');
   assert.ok(show().includes('No effort option.'));view.modelPage.escape(cx);
-  s.setProfile('copilot');menu(renderFrame(),'model-reason');
+  s.setProfile('copilot');
+  profileGlyph(find(render(),'model-profile'),'copilot.svg');
+  menu(renderFrame(),'model-profile');
+  profileGlyph(find(render(),`model-profile-${s.profiles.findIndex(([id])=>id==='copilot')}`),'copilot.svg');
+  view.modelPage.escape(cx);menu(renderFrame(),'model-reason');
   assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto','Minimal']);
   assert.deepEqual(words(find(render(),'model-primary')),['Copilot Named']);view.modelPage.escape(cx);
   s.acceptModel(true,null,s.coordinatorChoices.find(c=>c.entry.harness==='future'));

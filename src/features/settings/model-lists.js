@@ -4,6 +4,7 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, control, slot, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton, countLabel } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
+import { programIcon } from './program-icon.js';
 import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
@@ -86,7 +87,10 @@ function coordinator(t,p) {
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness,true,pref),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
-    select(t,p,'model-profile','Profile',s.profiles??[],pref?.harness,v=>s.setProfile(v),{compact:true,disabled:!pref||pref==='auto'||s.discovering,caption:d.fields[3][1]}),
+    select(t,p,'model-profile','Profile',s.profiles??[],pref?.harness,v=>s.setProfile(v),{
+      compact:true,disabled:!pref||pref==='auto'||s.discovering,caption:d.fields[3][1],
+      optionIcon:(option=d.profile)=>option ? programIcon(option[2]??{icon:'icons/shell.svg',tint:true},t.foreground) : null,
+    }),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
     .when(i===0,e=>e.flex_1())
     .when(i===1,e=>accountColumn(e,p.narrow))

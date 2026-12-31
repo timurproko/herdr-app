@@ -15,6 +15,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** no cached warning, routine checking message or provisional problem appears or reserves space between Coordinator and Workers during opening
 - **AND** a healthy result leaves Workers in place, while confirmed read failures and persistent problems still show their normal remedies once the relevant reads settle
 - **AND** profile detection neither blocks unrelated editing nor permits an unverified Coordinator change to be saved
+- **AND** manual Refresh likewise shows no temporary checking line or extra gap while profile detection runs
 
 #### Scenario: Coordinator needs attention
 - **WHEN** launch edits are pending or the saved plan is blocked
@@ -37,6 +38,7 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **WHEN** a person opens Profile or views a selected CLI in the closed field
 - **THEN** each CLI name is preceded by the same profile icon and tint as in Settings → Profiles on the selected machine, or the generic shell glyph when no profile icon is available
 - **AND** a1, Claude Code, Codex, Pi, OpenCode and Copilot follow this rule independently of the model provider; placeholders and “From plan” have no CLI icon
+- **AND** CLIs confirmed only by Crew use their native profile icons when available, and a saved CLI missing from the options keeps its caption with the shell glyph
 - **AND** choosing by keyboard or pointer updates the closed icon and caption together without changing option order, accessible names, selection marks or draft-only behavior
 
 #### Scenario: Choose a coordinator model

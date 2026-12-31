@@ -13,13 +13,13 @@ export function keyboardAction(element,t,activate){
   });
 }
 export const accounts = (s,auto=false) => [...(auto?[['','Auto']]:[]),...s.accounts.map(a=>[a.accountRef,a.label])];
-export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false,onPick}={}) {
+export function select(t,p,id,label,options,value,apply,{compact=false,caption,disabled=false,onPick,optionIcon}={}) {
   const open=p.menu===id, modal=p.dialog, content=p.session.content, trigger=p.fieldFocus?.[id];
   const live=()=>p.current() && modal===p.dialog && content===p.session.content && !p.busy;
   const row=trigger&&{trigger,keyboard:open&&p.menuKeyboard,index:p.menuIndex,
     move(by,cx){if(live()&&p.menu===id){p.menuKeyboard=true;p.menuIndex=(p.menuIndex+by+options.length)%options.length;cx.notify();}},
     hover(index,cx){if(live()&&p.menu===id&&p.menuIndex!==index){p.menuKeyboard=false;p.menuIndex=index;cx.notify();}}};
-  return optionDropdown(t,{id,label,options,value,open,compact,row,fit:true,caption,disabled:disabled||p.busy,focus:onPick?p.pickerFocus:p.menuFocus,
+  return optionDropdown(t,{id,label,options,value,open,compact,row,fit:true,caption,optionIcon,disabled:disabled||p.busy,focus:onPick?p.pickerFocus:p.menuFocus,
     onPick:onPick && (cx=>{if(live()&&!modal)onPick(cx);}),
     onOpen:(yes,cx,keyboard)=>{
       if(!live()||(!yes&&p.menu!==id))return;
