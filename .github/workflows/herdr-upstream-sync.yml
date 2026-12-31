@@ -11,7 +11,7 @@ on:
         options: [probe, publish]
         default: probe
       app_version:
-        description: 'Optional exact App version; explicit publishing requests may reconsider skipped versions'
+        description: 'Optional exact App version'
         type: string
       core_version:
         description: 'Optional exact Core version'
@@ -32,7 +32,6 @@ env:
   EVENT_NAME: ${{ github.event_name }}
   MODE: ${{ inputs.mode || 'publish' }}
   REFRESH_ID: ${{ inputs.refresh }}
-  EXACT_VERSION_OVERRIDE: ${{ inputs.app_version != '' || inputs.core_version != '' }}
   HERDR_UPGRADE_PROPOSALS_ENABLED: ${{ vars.HERDR_UPGRADE_PROPOSALS_ENABLED }}
   HERDR_UPGRADE_PROBE_RUN_ID: ${{ vars.HERDR_UPGRADE_PROBE_RUN_ID }}
   HERDR_UPGRADE_FREEZE_UNTIL: ${{ vars.HERDR_UPGRADE_FREEZE_UNTIL }}

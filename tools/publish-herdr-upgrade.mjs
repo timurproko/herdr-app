@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 import {commitSha,parseIdentity,releaseIdentity,releaseVersion,compareVersions,safePath,gitBlob,REPOSITORIES,evidenceFile} from './herdr-upgrade-releases.mjs';
-import {migrationBranch,migrationBody,migrationChange,migrationFiles,migrationTitle,renderMigrationReport,SKIP_LABEL,SKIP_DESCRIPTION} from './herdr-upgrade-report.mjs';
+import {migrationBranch,migrationBody,migrationChange,migrationFiles,migrationTitle,renderMigrationReport} from './herdr-upgrade-report.mjs';
 import {inventory as treeInventory} from './check-tab-move.mjs';
 export const TARGET_REPOSITORY='timurproko/herdr-app';
 export function githubApi({token=process.env.GH_TOKEN,fetchImpl=fetch}={}) {
@@ -81,23 +81,18 @@ export function proposalVersions(pr,defaultBranch) {
 export async function proposalInventory(api,defaultBranch) {
   return (await pages(api,`pulls?state=all&base=${encodeURIComponent(defaultBranch)}`)).map(pr=>({...pr,versions:proposalVersions(pr,defaultBranch)})).filter(pr=>pr.versions);
 }
-export function planProposals(candidates,existing,{manual=false}={}) {
+export function planProposals(candidates,existing) {
   const remaining={...candidates},reuse=[];
   for(const pr of existing) {
     const overlapping=Object.entries(pr.versions).some(([c,v])=>remaining[c]===v);
     if(!overlapping)continue;
-    const skipped=pr.state==='closed'&&!pr.merged_at&&pr.labels?.some(l=>l.name===SKIP_LABEL);
-    reuse.push({pr,action:pr.merged_at?'merged-metadata-gap':skipped&&!manual?'skipped':pr.state==='open'?'comment':manual?'reconsider':'closed'});
+    // A closed unmerged proposal is reopened, not suppressed: only a newer version gets a new proposal.
+    reuse.push({pr,action:pr.merged_at?'merged-metadata-gap':pr.state==='open'?'comment':'reopen'});
     for(const [c,v] of Object.entries(pr.versions))if(remaining[c]===v)delete remaining[c];
   }
   return {identity:Object.keys(remaining).length?releaseIdentity(remaining):null,reuse};
 }
 async function optional(api,suffix) {try{return await api('GET',suffix);}catch(error){if(error.status===404)return null;throw error;}}
-export async function ensureSkipLabel(api) {
-  if(await optional(api,`labels/${encodeURIComponent(SKIP_LABEL)}`))return;
-  try {await api('POST','labels',{name:SKIP_LABEL,color:'6e7781',description:SKIP_DESCRIPTION});}
-  catch(error){if(error.status!==422||!await optional(api,`labels/${encodeURIComponent(SKIP_LABEL)}`))throw error;}
-}
 export function boundedComment(body) {
   if(Buffer.byteLength(body)<=55000)return body;
   const excerpt=Buffer.from(body).subarray(0,48000).toString('utf8');
@@ -161,7 +156,7 @@ export async function createProposalBranch(api,identity,bundle,files) {
   await api('POST','git/refs',{ref:`refs/heads/${branch}`,sha:commitSha(commit.sha)});
   return branch;
 }
-export async function publishMigration(bundle,{api,readApi=api,enabled,probeRunId,event='schedule',freeze,manual=false,refresh,now=Date.now()}={}) {
+export async function publishMigration(bundle,{api,readApi=api,enabled,probeRunId,event='schedule',freeze,refresh,now=Date.now()}={}) {
   validateBundle(bundle);
   if(frozenUntil(freeze,event,now))return {status:'frozen',proposals:[]};
   if(bundle.mode==='probe')return {status:'no-write-probe',proposals:[]};
@@ -174,23 +169,22 @@ export async function publishMigration(bundle,{api,readApi=api,enabled,probeRunI
   if(base.object?.sha!==bundle.baseSha)throw Error('Default branch advanced during evaluation; rerun without publishing stale results.');
   await verifyActivation(readApi,{enabled,probeRunId,baseSha:bundle.baseSha,defaultBranch});
   let existing=await proposalInventory(readApi,defaultBranch);
-  const plan=refresh?{identity:null,reuse:existing.filter(p=>releaseIdentity(p.versions)===refresh).map(pr=>({pr,action:pr.state==='open'?'comment':'closed'}))}:planProposals(bundle.report.discovery.candidates,existing,{manual});
+  const plan=refresh?{identity:null,reuse:existing.filter(p=>releaseIdentity(p.versions)===refresh).map(pr=>({pr,action:pr.state==='open'?'comment':'closed'}))}:planProposals(bundle.report.discovery.candidates,existing);
   if(refresh&&!plan.reuse.length)throw Error('Refresh needs an existing migration proposal.');
   if(refresh&&plan.reuse[0].pr.head.sha!==bundle.headSha)throw Error('Refresh proposal head changed; evaluate it again.');
-  // Validate all generated content before the first mutation, including label creation.
+  // Validate all generated content before the first mutation.
   const identity=plan.identity;
   const files=identity?validateGeneratedFiles(migrationFiles(bundle.report,identity),identity):null;
   for(const {pr} of plan.reuse){const reusedIdentity=releaseIdentity(pr.versions);validateGeneratedFiles(migrationFiles(bundle.report,reusedIdentity),reusedIdentity);}
-  await ensureSkipLabel(api);
   const result={status:'published',proposals:[],reused:[]};
   for(const {pr,action} of plan.reuse) {
     result.reused.push({number:pr.number,action});
     if(action==='comment') {
       await commentOnce(api,pr.number,`<!-- herdr-report:${bundle.baseSha}:${bundle.headSha}:${bundle.report.generatedAt} -->`,renderMigrationReport(bundle.report,releaseIdentity(pr.versions),{prUrl:pr.html_url,artifactUrl:bundle.report.runUrl??pr.html_url}));
-    } else if(action==='reconsider') {
-      if(!await optional(readApi,`git/ref/heads/${migrationBranch(releaseIdentity(pr.versions))}`))throw Error(`Restore branch for PR #${pr.number} before manual reconsideration; never creating a duplicate.`);
+    } else if(action==='reopen') {
+      if(!await optional(readApi,`git/ref/heads/${migrationBranch(releaseIdentity(pr.versions))}`))throw Error(`Restore branch for PR #${pr.number} before reopening; never creating a duplicate.`);
       await api('PATCH',`pulls/${pr.number}`,{state:'open'});
-      await commentOnce(api,pr.number,`<!-- herdr-reconsider:${probeRunId}:${bundle.report.generatedAt} -->`,'Manual reconsideration requested; the same migration branch and checklist are preserved.');
+      await commentOnce(api,pr.number,`<!-- herdr-reopened:${probeRunId}:${bundle.report.generatedAt} -->`,'Reopened: this version has no newer proposal and was not merged, so it is proposed again. The same migration branch and checklist are preserved.');
     }
   }
   if(!identity) {
@@ -201,7 +195,7 @@ export async function publishMigration(bundle,{api,readApi=api,enabled,probeRunI
   }
   // Re-read immediately before creating any ref/PR; this closes duplicate races with other actors.
   existing=await proposalInventory(readApi,defaultBranch);
-  const finalPlan=planProposals(parseIdentity(identity),existing,{manual});
+  const finalPlan=planProposals(parseIdentity(identity),existing);
   if(finalPlan.identity!==identity||finalPlan.reuse.length)throw Error('Proposal identity changed during publication; rerun to reconcile existing PRs.');
   if((await readApi('GET',`git/ref/heads/${encodeURIComponent(defaultBranch)}`)).object?.sha!==bundle.baseSha)throw Error('Default branch advanced before proposal creation.');
   const branch=await createProposalBranch(api,identity,bundle,files);
@@ -236,7 +230,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
       console.log(JSON.stringify(gate));
     } else if(process.argv[2]==='--publish'&&process.argv.length===4) {
       const bytes=fs.readFileSync(process.argv[3]);if(bytes.length>64*1024*1024)throw Error('Bundle file exceeds limit.');
-      const result=await publishMigration(JSON.parse(bytes),{api:githubApi(),readApi,enabled:process.env.HERDR_UPGRADE_PROPOSALS_ENABLED,probeRunId:process.env.HERDR_UPGRADE_PROBE_RUN_ID,event:process.env.EVENT_NAME,freeze:process.env.HERDR_UPGRADE_FREEZE_UNTIL,manual:process.env.EVENT_NAME==='workflow_dispatch'&&process.env.EXACT_VERSION_OVERRIDE==='true',refresh:process.env.REFRESH_ID||undefined});
+      const result=await publishMigration(JSON.parse(bytes),{api:githubApi(),readApi,enabled:process.env.HERDR_UPGRADE_PROPOSALS_ENABLED,probeRunId:process.env.HERDR_UPGRADE_PROBE_RUN_ID,event:process.env.EVENT_NAME,freeze:process.env.HERDR_UPGRADE_FREEZE_UNTIL,refresh:process.env.REFRESH_ID||undefined});
       console.log(JSON.stringify(result));
     } else throw Error('Use --gate or --publish <bundle.json> in the trusted workflow.');
   }catch(error){console.error(error.message);process.exitCode=1;}
