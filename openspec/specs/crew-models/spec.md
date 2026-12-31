@@ -78,6 +78,14 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **THEN** the Coordinator heading has no Next start tag or How it works link and no running status row or live dot follows it
 - **AND** a usable saved choice or profile settings alone produce no next-start line or reserved space
 
+#### Scenario: Quiet opening while reads settle
+- **WHEN** Intelligence opens from placeholders or a cached display and the policy and installed profile reads finish in either order
+- **THEN** no cached warning, routine checking message or provisional problem appears or reserves space between Coordinator and Workers during opening
+- **AND** a healthy result leaves Workers in place, while confirmed read failures and persistent problems still show their normal remedies once the relevant reads settle
+- **AND** profile detection neither blocks unrelated editing nor permits an unverified Coordinator change to be saved
+- **AND** manual Refresh likewise shows no temporary checking line or extra gap while profile detection runs
+- **AND** when policy returns before detection, the same saved CLI keeps its last confirmed caption and icon on that machine, even across repeated reopens; partial reads cannot replace the confirmed snapshot
+
 #### Scenario: Coordinator needs attention
 - **WHEN** launch edits are pending or the saved plan is blocked
 - **THEN** pending Coordinator edits show Apply and Discard without “Apply to update the next start.” or any replacement line or gap in the card or footer
@@ -90,9 +98,17 @@ The editor SHALL keep the home-wide launch preference independent of worker scop
 - **AND** the Coordinator heading remains outside its card, which frames only Model, Account, Effort and Profile in that order with the same border, radius, background and padding as a worker tier at every width
 - **AND** all four fields use the same compact select appearance and inner horizontal padding as worker row Effort, with labels above the controls
 - **AND** the Model heading and field border start at the left content edge of the card at every width
-- **AND** at standard widths all four fields share one row; Model, Account and Effort match the left edges and widths of their worker columns, Effort aligns with Default effort, and Profile fills the space above Floor and its grip
+- **AND** at standard widths all four fields share one row; Model spans the worker Model and pencil columns, leaving the same gap before Account as between Account and Effort
+- **AND** at standard widths Account and Effort match the left edges and widths of their worker columns, Effort aligns with Default effort, and Profile fills the space above Floor and its grip
 - **AND** only at narrow widths Model fills the card content width, Account and Effort evenly split the next line with the shared gap and no worker gutter, and Profile fills the last line
 - **AND** there is no Fallback order row, divider, summary, Edit order pencil, reserved vertical space or fallback editor, even with cached data or saved backups
+
+#### Scenario: Recognize the launch profile
+- **WHEN** a person opens Profile or views a selected CLI in the closed field
+- **THEN** each CLI name is preceded by the same profile icon and tint as in Settings → Profiles on the selected machine, or the generic shell glyph when no profile icon is available
+- **AND** a1, Claude Code, Codex, Pi, OpenCode and Copilot follow this rule independently of the model provider; placeholders and “From plan” have no CLI icon
+- **AND** CLIs confirmed only by Crew use their native profile icons when available, and a saved CLI missing from the options keeps its caption with the shell glyph
+- **AND** choosing by keyboard or pointer updates the closed icon and caption together without changing option order, accessible names, selection marks or draft-only behavior
 
 #### Scenario: Choose a coordinator model
 - **WHEN** a person activates the coordinator field labelled and accessible as Model
