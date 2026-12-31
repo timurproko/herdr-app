@@ -1,7 +1,5 @@
 // Pure delivery/report rendering. Candidate evidence is never reviewed permission.
 import {releaseIdentity,parseIdentity,safePath} from './herdr-upgrade-releases.mjs';
-export const SKIP_LABEL='\u{1F916} Skip';
-export const SKIP_DESCRIPTION='Closing a Herdr migration proposal with this label skips that version.';
 export const migrationBranch=identity=>`chore/herdr-${releaseIdentity(parseIdentity(identity))}`;
 export const migrationChange=identity=>`herdr-migration-${releaseIdentity(parseIdentity(identity))}`;
 export const migrationRoot=identity=>`upstream/migrations/${releaseIdentity(parseIdentity(identity))}`;

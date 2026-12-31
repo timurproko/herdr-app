@@ -149,23 +149,15 @@ stale results. A probe on a refresh branch or with explicit version overrides is
 diagnostic only and cannot activate publication. No live probe or proposal was
 started by the implementation task itself.
 
-## Skip, freeze and reruns
+## Freeze, reruns and closed proposals
 
-The first activated publisher creates **🤖 Skip** in **this repository only** if
-missing: U+1F916, one ordinary space, then `Skip`, colour `6e7781`, description
-“Closing a Herdr migration proposal with this label skips that version.” It leaves
-an existing label's metadata alone. This is not part of MyWorkflows' shared label
-manifest, which remains limited to shared review labels. No-write runs never
-create labels. Permission failures are explicit; permissions are not broadened.
-
-To skip, apply that label and close the unmerged migration proposal. Its exact
-component versions remain suppressed, not certified compatible. Later versions
-remain eligible. Closure without the label also never creates a duplicate PR;
-explicit manual reconsideration reopens the same PR, and asks for maintainer
-branch restoration first if shared delivery deleted it. Use **mode: publish** with
-an exact App/Core version override to reconsider a skipped proposal. Ordinary
-manual publishing without an exact override still honors skipped proposals.
-
+Nothing is skipped. A migration proposal closed without a merge is reopened by the
+next scheduled run, on its own branch and checklist, unless a newer App or Core
+version already has its own proposal. A newer version gets a new proposal and the
+older closed one stays closed. Merging a proposal, or a newer version replacing it,
+ends its reproposals. Reopening never creates a duplicate; if the branch was deleted,
+the run fails visibly and asks for the branch to be restored first. An exact App/Core
+version given to a manual run evaluates and publishes only that version.
 `HERDR_UPGRADE_FREEZE_UNTIL` accepts `YYYY-MM-DD` (UTC midnight) or an explicit UTC
 `YYYY-MM-DDTHH:MM:SSZ` timestamp. An active freeze silences scheduled evaluation and
 writes; malformed nonempty values fail closed. Manual runs visibly bypass the
