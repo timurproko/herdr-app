@@ -112,9 +112,17 @@ export function validateTerminal(profile,name,command,argumentsText,options){
 }
 // 'claude', 'C:\\...\\claude.exe', '/usr/bin/claude' -> 'claude'
 const exeName=cmd=>String(cmd??'').trim().split(/[\\/]/).pop().replace(/\.(exe|cmd|bat|ps1)$/i,'').toLowerCase();
+// Custom profiles and CLI choices inherit the same native executable's glyph.
+function profileIcons(native){
+ const icons=new Map();
+ for(const p of native)if(p&&p.key!=='terminal'&&typeof p.icon==='string'&&p.icon){
+  const name=exeName(p.run?.[0]);
+  if(name&&!icons.has(name))icons.set(name,{icon:p.icon,tint:p.tint});
+ }
+ return icons;
+}
 export function composeProfiles(machine,native){
- // A custom profile running a known agent's command shows that agent's icon.
- const icons=new Map();for(const p of native)if(p&&p.key!=='terminal'&&typeof p.icon==='string'&&p.icon){const name=exeName(p.run?.[0]);if(name&&!icons.has(name))icons.set(name,{icon:p.icon,tint:p.tint});}
+ const icons=profileIcons(native);
  const c=profileConfig(machine),base=[{key:'terminal',name:'Terminal',icon:'icons/shell.svg',tint:true,run:null,installed:true},...native.filter(p=>safeKey(p.key)&&p.key!=='terminal').map(p=>({...p,custom:false})),...(c.custom??[]).filter(p=>p&&safeKey(p.key)&&typeof p.command==='string'&&typeof p.name==='string').map(p=>({...p,custom:true,icon:'icons/shell.svg',tint:true,run:[p.command,...args(p.args)],installed:false}))];
  const items=base.map(p=>{
   const o=Object.prototype.hasOwnProperty.call(c.overrides??{},p.key)?c.overrides[p.key]??{}:{},command=Object.prototype.hasOwnProperty.call(o,'command')?string(o.command):p.run?.[0]??'',tail=Object.prototype.hasOwnProperty.call(o,'args')?args(o.args):p.run?.slice(1)??[];
@@ -181,7 +189,9 @@ export async function installedProfiles(machine,refresh=false){
  for(const p of items)if(p.key!=='terminal'&&p.available===true)add(p.command);
  for(const p of data.native)if(p.installed&&p.key!=='terminal')add(p.run?.[0]);
  for(const p of Object.values(data.probes))if(p.found&&cliNames.has(p.command))add(p.command);
- return [...found];
+ // Crew can confirm additional installations. Keep native glyphs independent
+ // of the probe result; an icon alone never qualifies an executable.
+ return {entries:found,icons:profileIcons(data.native)};
 }
 function fromCatalog(machine,c){
  const items=composeProfiles(machine,c.native).map(p=>{

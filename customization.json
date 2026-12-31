@@ -388,6 +388,7 @@
     "mods/custom-settings/profile-drag.js": "src/features/settings/profile-drag.js",
     "mods/custom-settings/profiles-ui.js": "src/features/settings/profiles-ui.js",
     "mods/custom-settings/profiles.js": "src/shared/profiles.js",
+    "mods/custom-settings/program-icon.js": "src/ui/program-icon.js",
     "mods/custom-settings/reorder.js": "src/ui/reorder.js",
     "mods/custom-settings/refresh.svg": "src/shared/refresh.svg",
     "mods/custom-settings/server.svg": "src/shared/server.svg",

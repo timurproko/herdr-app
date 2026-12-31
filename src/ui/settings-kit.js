@@ -245,12 +245,16 @@ function underlineTabs(t, id, options, value, onPick, enabled, maxWidth, binding
 // One value from a list: an account, say. While `loading` it keeps its place with a
 // placeholder inside, so whatever sits beside it never moves.
 // `compact` (always on in a row): a row button's size, a compact menu ending at its right edge.
-export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row), fit = false, caption = null, onPick = null }) {
+// optionIcon builds a fresh leading element for each row and the trigger. A
+// caption without a matching option passes undefined (e.g. a cached selection).
+export function optionDropdown(t, { id, label = 'Choose', value = '', options = [], loading = false, disabled = false, open = false, focus, onOpen, onSelect, row = null, compact = Boolean(row), fit = false, caption = null, onPick = null, optionIcon = null }) {
   const known = options.find(([v]) => v.toLowerCase() === String(value ?? '').toLowerCase());
+  const leading = !loading && optionIcon?.(known);
   const off = disabled || loading || (!onPick && !options.length);
   const trigger = control(t, h_flex()).id(id).w(KIT.dropdown).px(10).gap(6).items_center().role('button')
     .accessibility_label(label).disabled(off)
     .when(!off, e => e.cursor_pointer()).when(off && !loading, e => e.opacity(0.4))
+    .when(Boolean(leading), e => e.child(leading))
     .child(div().flex_1().min_w(0).truncate().whitespace_nowrap().text_color((known || onPick) && !row?.quiet ? t.foreground : t.muted)
       .child(loading ? skeleton(t, `${id}-loading`, 80).accessibility_label(`Loading ${label}`) : caption ?? known?.[1] ?? (options.length ? 'Choose' : 'None')))
     .child(svg('mods/custom-workspace-chrome/chevron-down.svg').size(U.smallIcon).text_color(t.muted).when(Boolean(row?.quiet), el => el.opacity(0)));
@@ -289,7 +293,7 @@ export function optionDropdown(t, { id, label = 'Choose', value = '', options = 
     .when(fit, e => e.id(`${id}-options`).max_h(280).overflow_y_scroll())
     .when(fit && row?.keyboard, e => e.on_size_change(()=>focus?.focus()))
     .children(options.map(([v, text], index) => menuRow(t, { id: `${id}-${fit ? index : v}`, label: text, onClick: (_e, cx) => onSelect(v, cx),
-      highlighted: Boolean(row?.keyboard && row.index === index),
+      icon: optionIcon?.(options[index]), highlighted: Boolean(row?.keyboard && row.index === index),
       onHover: (over, cx) => { if (over) row?.hover?.(index, cx); },
       trailing: v === known?.[0] ? svg('mods/custom-workspace-chrome/check.svg').size(U.smallIcon).text_color(t.muted) : null })));
   return dropdown(`${id}-popup`, trigger, list, { open, focus, onOpen, openFill:t.hover, ...(compact ? { align: 'right' } : {}) });

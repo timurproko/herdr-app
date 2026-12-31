@@ -4,9 +4,12 @@ import { h_flex, v_flex } from 'gpui-base';
 import { U, description, button, control, slot, dialogScrollBody, tag } from './ui.js';
 import { KIT, settingsCardInset, actionButton, countLabel } from './settings-kit.js';
 import { M, editorActionButton } from './modal-layout.js';
+import { programIcon } from './program-icon.js';
 import { PLUGINS, pluginEnabled } from './plugins.js';
 import { reorder, insertionSlot } from './reorder.js';
 import { line, text, icon, select, accounts, keyboardAction, editor, editRow, open, dismiss } from './model-editors.js';
+
+const coordinatorNotices=d=>d ? [d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean) : [];
 
 export function openModels(view,cx,plugin,def,installed) {
   if (view.pluginClosed || view.section!==def.section || !pluginEnabled(plugin)) return;
@@ -41,9 +44,13 @@ export function openModels(view,cx,plugin,def,installed) {
     },
     refresh(cx,manual=true){
       if(page.dialog||page.busy||!current())return;
-      page.run(cx,()=>page.session.refresh(manual));
+      // Hold only confirmed notices (none on entry) until both reads settle.
+      // A new refresh may supersede a slow profile check, even on this page.
+      const refresh=page.refreshing={notices:page.refreshing?.notices??coordinatorNotices(page.session.content),remaining:2};
+      const settle=()=>{if(--refresh.remaining===0&&page.refreshing===refresh)page.refreshing=null;};
+      page.run(cx,()=>page.session.refresh(manual).finally(settle));
       // Do not hold editing or the page spinner on native CLI detection.
-      cx.spawn(async cx=>{if(current()){await page.session.discover(manual);if(current())cx.notify();}});
+      cx.spawn(async cx=>{if(current()){await page.session.discover(manual).finally(settle);if(current())cx.notify();}});
     },
     run(cx,fn){
       if(!current()||page.busy)return;
@@ -86,7 +93,10 @@ function coordinator(t,p) {
       onPick:cx=>open(p,cx,'add',{coordinator:true})}),
     select(t,p,'model-login','Account',accounts(s),pref?.accountRef,v=>s.setLaunch({preferred:{...pref,accountRef:v}}),{compact:true,disabled:!pin,caption:d.fields[1][1]}),
     select(t,p,'model-reason','Effort',s.efforts(pref?.harness,true,pref),s.launch?.effort,v=>s.setLaunch({effort:v}),{compact:true,disabled:!s.launch,caption:d.fields[2][1]}),
-    select(t,p,'model-profile','Profile',s.profiles??[],pref?.harness,v=>s.setProfile(v),{compact:true,disabled:!pref||pref==='auto'||s.discovering,caption:d.fields[3][1]}),
+    select(t,p,'model-profile','Profile',s.profiles??[],pref?.harness,v=>s.setProfile(v),{
+      compact:true,disabled:!pref||pref==='auto'||s.discovering,caption:d.fields[3][1],
+      optionIcon:(option=d.profile)=>option ? programIcon(option[2]??{icon:'icons/shell.svg',tint:true},t.foreground) : null,
+    }),
   ].map((item,i)=>v_flex().min_w(0).gap(U.descriptionGap)
     .when(i===0,e=>e.flex_1())
     .when(i===1,e=>accountColumn(e,p.narrow))
@@ -95,7 +105,7 @@ function coordinator(t,p) {
     .child(description(t,d.fields[i][0])).child(item));
   return card(t).id('model-coordinator')
     .when(p.narrow,e=>e.child(columns().child(fields[0])))
-    .child(columns().when(!p.narrow,e=>e.child(fields[0].mr(actionInset)))
+    .child(columns().when(!p.narrow,e=>e.child(fields[0]))
       .child(fields[1]).child(fields[2]).when(!p.narrow,e=>e.child(fields[3])))
     .when(p.narrow,e=>e.child(columns().child(fields[3])));
 }
@@ -257,12 +267,13 @@ export function modelLists(view,t,cx) {
     session:{content:d,cardOrder:s.cardOrder,accounts:[],efforts:()=>[],modelLabel:s.modelLabel}};
   const stack=dialogScrollBody(v_flex(),{trailingInset:M.bodyInset}).w_full().pl(M.bodyInset).py(12);
   if(p.error)return stack.child(description(t,p.error));
+  const notices=page.refreshing?.notices??coordinatorNotices(s.content);
   stack.child(view.heading(t,p.def.title??p.def.label));
   stack.gap(U.gutter)
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
-    .children([...new Set([p.notice,d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
+    .children([...new Set(p.notice?[p.notice,...notices]:notices)].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));

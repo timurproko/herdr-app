@@ -48,7 +48,7 @@ const h=await formsHarness({appHome:()=>'/fake',writeTextFile:async(path,text,ex
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply})};
 }},null,{'ui.js':'src/ui/ui.js'});
 const {view,ui,cx,registry,flush}=h, plugin=registry.pluginById('crew');
-ui.provideProfiles({installed:async()=>[['a1','a1'],['codex','Codex'],['pi','Pi']]});
+ui.provideProfiles({installed:async()=>({entries:[['a1','a1'],['codex','Codex'],['pi','Pi']],icons:new Map()})});
 registry.setPluginEnabled(plugin,true);view.section='intelligence';ui.initPlugins(view,cx);
 async function open(){ui.openModelSection(view,cx,{plugin:'crew',id:view.section});await flush();return view.modelPage;}
 let p=await open();

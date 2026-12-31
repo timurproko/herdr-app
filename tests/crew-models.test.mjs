@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {realUi} from './support/panel-kit.mjs';
 import { element, formsHarness, words } from './support/plugin-forms.mjs';
-import { find } from './support/choice-menu.mjs';
+import { find, nodes } from './support/choice-menu.mjs';
 
 const worker = (model,accountRef=null) => ({harness:'claude',model,accountRef,effort:'auto',floor:null,quotaFamily:null});
 const list = (...profiles) => ({effort:'medium',profiles});
@@ -26,10 +26,19 @@ const h = await formsHarness({exec:async (name,args,options)=>{
   if (offline) throw Error('private transport error');
   if (absent) return {code:67};
   return {code:0,stdout:JSON.stringify({root:'/fake/home',reply:{version:1,ok:true,revision:'r1',...replies[verb]}})};
-}},null,{'ui.js':'src/ui/ui.js','gpui-kit':{div:element,image:element,svg:name=>element().asset(name)}});
+}},null,{'ui.js':'src/ui/ui.js','gpui-kit':{div:element,image:name=>element().bitmap(name),svg:name=>element().asset(name)}});
 const {ui,registry,view,cx,flush}=h, plugin=registry.pluginById('crew');
 const installed=[['claude','Claude Code'],['a1','a1'],['pi','Pi'],['codex','Codex'],['opencode','OpenCode'],['copilot','Copilot']];
-ui.provideProfiles({installed:async()=>installed});
+const icons=new Map([['claude',{icon:'crab.png',tint:false}],['codex',{icon:'badge.png',tint:false}],
+  ['pi',{icon:'pi.svg',tint:true}],['opencode',{icon:'open.svg',tint:true}]]);
+const profileService={installed:async()=>({entries:installed,icons})};
+ui.provideProfiles(profileService);
+function profileGlyph(tree,expected){
+  const glyphs=nodes(tree.kids[0]).flatMap(n=>n.attrs.bitmap??n.attrs.asset??[]);
+  assert.deepEqual(glyphs,expected?[expected]:[]);
+  if(expected)assert.ok(nodes(tree.kids[0]).some(n=>n.attrs.size?.[0]===16 &&
+    (expected.endsWith('.png')?n.attrs.bitmap:n.attrs.asset&&n.attrs.text_color)));
+}
 registry.setPluginEnabled(plugin,true);
 view.section='intelligence';ui.initPlugins(view,cx);
 const render=()=>ui.pluginTextPage(view,{},cx), show=()=>words(render());
@@ -49,13 +58,18 @@ function stableStart(body){
   assert.deepEqual(words(body.kids[1]),['Coordinator']);
   assert.equal(body.kids[2],find(body,'model-coordinator'));
 }
-stableStart(cold.kids[0]);assert.ok(view.modelPage.busy);
+function quietFrame(body){
+  stableStart(body);
+  assert.deepEqual(words(body.kids[3]),['Workers'],'No notice or spacer between Coordinator and Workers');
+  assert.doesNotMatch(words(body).join(' '),/Checking installed profiles/);
+}
+quietFrame(cold.kids[0]);assert.ok(view.modelPage.busy);
 function onlyFields(tree){
   const card=find(tree,'model-coordinator');
   assert.deepEqual(card.kids.flatMap(line=>line.kids.map(field=>words(field)[0])),['Model','Account','Effort','Profile']);
   assert.ok(!find(tree,'model-order')&&!words(card).includes('Fallback order'));
 }
-onlyFields(cold);
+onlyFields(cold);profileGlyph(find(cold,'model-profile'),null);
 assert.deepEqual(words(find(cold,'model-unused').kids[0]),['Not in use']);
 for(const id of ['model-primary','model-login','model-reason','model-profile','model-reset',...['0','1','2','3'].map(i=>`group-${i}-add`)]){
   assert.equal(find(cold,id).attrs.disabled[0],true,id);
@@ -103,7 +117,7 @@ function checkHeading(tree){
   const coordinatorLine=find(tree,'model-coordinator').kids[view.modelPage.narrow?1:0];
   const columnGap=coordinatorLine.attrs.gap[0];
   const rail=find(tree,'model-2-0-edit').attrs.size[0]+columnGap;
-  if(!view.modelPage.narrow)assert.equal(coordinatorLine.kids[0].attrs.mr[0],rail);
+  if(!view.modelPage.narrow)assert.equal(coordinatorLine.kids[0].attrs.mr?.[0]??0,0,'No Coordinator pencil gutter');
   for(const [gi,g] of session.content.groups.entries()){
     const bar=find(tree,`model-group-${gi}`).kids[0];
     assert.ok(words(bar).includes(g.label));assert.ok(!words(bar).includes(''));
@@ -290,6 +304,9 @@ function checkGrid(page,rowFrame,width){
     assert.equal(account.width,effort.width,'Account and Effort split the narrow row equally');
     assert.equal(coordinatorModel.x+coordinatorModel.width,right);
     assert.equal(effort.x+effort.width,right);
+  }else{
+    assert.equal(account.x-(coordinatorModel.x+coordinatorModel.width),effort.x-(account.x+account.width),
+      `Model and Account have the same trailing gap at ${width}px`);
   }
   for(const id of ['model-primary','model-login','model-reason','model-profile']){
     const trigger=find(card,id);
@@ -339,7 +356,8 @@ function checkGrid(page,rowFrame,width){
       assert.ok(columns[0].width>=90,'Room for a typical account prefix at 410px');
     }else{
       assert.equal(login.attrs.w[0],156);
-      assert.deepEqual(modelCell,coordinatorModel,`${id} Model at ${width}px`);
+      assert.equal(coordinatorModel.x+coordinatorModel.width,main[1].x+main[1].width,`${id} Coordinator Model spans the pencil at ${width}px`);
+      assert.equal(profile.x,columns[4].x,`${id} Profile starts above Floor at ${width}px`);
       assert.deepEqual(columns[2],account,`${id} Account at ${width}px`);
       assert.deepEqual(columns[3],effort,`${id} Effort at ${width}px`);
       const header=group.kids[1].kids[0];
@@ -391,6 +409,8 @@ for(const id of ['model-reason','group-2-effort','model-2-1-effort']){
   assert.ok(find(options(renderFrame(),id),`${id}-0`),`${id} opens its option rows`);
 }
 menu(renderFrame(),'model-login');
+assert.equal(find(render(),'model-login').kids.length,2,'Text-only trigger has only label and chevron');
+assert.equal(find(render(),'model-login-0').kids.length,1,'No empty icon slot for text options');
 const loginWords=words(options(renderFrame(),'model-login'));
 assert.ok(!loginWords.includes('Auto'));assert.ok(loginWords.includes('sample (1)'));
 click(render(),'model-login-0');assert.equal(s.launch.preferred.accountRef,'ref1');
@@ -466,7 +486,8 @@ const close=()=>ui.closePluginTextPage(view);
 close();assert.equal(ui.pluginTextOpen(view),false);
 global.levels.hard.default=list(worker('hard-only'));
 open();const warm=renderFrame(), loading=view.modelPage;
-stableStart(warm.kids[0]);assert.ok(loading.busy&&find(warm,'model-2-0-model'));
+quietFrame(warm.kids[0]);assert.ok(loading.busy&&find(warm,'model-2-0-model'));
+profileGlyph(find(warm,'model-profile'),'crab.png');
 checkGrid(loading,warm,900);
 assert.ok(!words(warm).includes('Claude Hard Only'));
 assert.ok(!find(warm,'models-apply')&&!loading.session.facts);
@@ -502,6 +523,11 @@ assert.equal(view.modelPage.busy,false);
 assert.ok(!find(renderFrame(),'group-2-add')&&!ui.pluginTextChanged(view));
 assert.equal(view.modelPage.session.facts,undefined);close();delete replies.plan.revision;
 const blockedPlan=replies.plan, storedLaunch=policy.coordinatorLaunch;
+policy.coordinatorLaunch={preferred:{harness:'gone',model:'opus'},backups:[],effort:'auto'};
+open();await flush();
+assert.deepEqual(words(find(render(),'model-profile')),['gone']);
+profileGlyph(find(render(),'model-profile'),'icons/shell.svg');
+assert.ok(!view.modelPage.session.profiles.some(([id])=>id==='gone'));close();
 policy.coordinatorLaunch={preferred:'auto',backups:[storedLaunch.preferred],effort:'auto'};
 replies.plan={...blockedPlan,candidates:[{...storedLaunch.preferred,status:'skipped',reason:'Pick a Claude account for the coordinator'}]};
 open();await flush();assert.ok(find(render(),'model-login').attrs.disabled[0]);
@@ -520,6 +546,49 @@ for(const launch of [{preferred,effort:'auto'},{preferred,backups:[{...backup,ac
   legacy.discard();assert.equal(legacy.changes.length,0);close();
 }
 policy.coordinatorLaunch={preferred,backups:[backup],effort:'auto'};
+// The two jobs can finish in either order. The previous display had a blocked
+// choice; neither that notice nor profile detection belongs on a healthy entry.
+replies.plan={mode:'managed',blocked:null,next:0,candidates:[{...preferred,status:'next'}]};
+for(const detectionFirst of [false,true]){
+  let finish;
+  ui.provideProfiles({installed:()=>new Promise(resolve=>{finish=()=>resolve({entries:installed,icons});})});
+  const machine=view.settingsMachine;
+  for(const target of [`cold-${detectionFirst}`,machine]){
+    view.settingsMachine=target;open();
+    for(const manual of [false,true]){
+      if(manual)view.modelPage.refresh(cx);
+      quietFrame(render());
+      const [read,detect]=h.jobs.splice(0,2);
+      const detection=detect(cx);
+      if(detectionFirst){
+        finish();await detection;quietFrame(render());await read(cx);
+      }else{
+        await read(cx);assert.ok(view.modelPage.session.discovering);quietFrame(render());finish();await detection;
+      }
+      quietFrame(render());
+    }
+    close();
+  }
+}
+// Policy can resolve long before detection, including across repeated reopens.
+// A different saved CLI must not inherit the cached glyph or replace the cache
+// with an unconfirmed display when the page closes before discovery returns.
+ui.provideProfiles({installed:()=>new Promise(()=>{})});
+for(const harness of ['claude','codex','claude']){
+  policy.coordinatorLaunch.preferred={...preferred,harness};
+  open();
+  const cachedField=find(render(),'model-profile');
+  assert.deepEqual(words(cachedField),['Claude Code']);profileGlyph(cachedField,'crab.png');
+  const [read,detect]=h.jobs.splice(0,2);void detect(cx);await read(cx);
+  quietFrame(render());
+  const field=find(render(),'model-profile');
+  assert.deepEqual(words(field),[harness==='claude'?'Claude Code':'codex']);
+  profileGlyph(field,harness==='claude'?'crab.png':'icons/shell.svg');
+  assert.equal(view.modelPage.session.profiles,null,'Cached appearance cannot qualify a CLI');
+  assert.ok(field.attrs.disabled[0]);close();
+}
+policy.coordinatorLaunch.preferred=preferred;
+ui.provideProfiles(profileService);
 replies.catalog.models.push(
   {harness:'a1',provider:'openai-codex',model:'gpt-6.2-sol',coordinator:'supported'},
   {harness:'claude',provider:'anthropic',model:'claude-opus-4-7',coordinator:'supported'},
@@ -608,11 +677,22 @@ assert.ok(words(find(picker(),'model-pick-0')).some(v=>v.includes('GPT-6.2 Sol')
 key(picker(),'model-search','down');key(picker(),'model-pick-0','enter');
 assert.deepEqual({...draft.launch.preferred},{harness:null,provider:'openai-codex',model:'gpt-6.2-sol'});
 assert.equal(draft.invalid,'Choose a profile.');
+profileGlyph(find(render(),'model-profile'),null);
 key(render(),'model-profile','enter');
-assert.deepEqual(words(options(render(),'model-profile')),installed.map(([,label])=>label));
+const profileMenu=options(render(),'model-profile');
+assert.deepEqual(words(profileMenu),installed.map(([,label])=>label));
+for(const [i,[id,label]] of installed.entries()){
+  const row=find(profileMenu,`model-profile-${i}`);
+  assert.equal(row.attrs.accessibility_label[0],label);
+  profileGlyph(row,icons.get(id)?.icon??'icons/shell.svg');
+}
 key(render(),'model-profile-options','down');key(render(),'model-profile-options','down');key(render(),'model-profile-options','enter');
 assert.equal(draft.launch.preferred.harness,'pi');assert.equal(draft.invalid,null);
-menu(renderFrame(),'model-profile');click(render(),'model-profile-1');assert.equal(draft.launch.preferred.harness,'a1');
+profileGlyph(find(render(),'model-profile'),'pi.svg');
+menu(renderFrame(),'model-profile');
+assert.match(find(render(),'model-profile-2').kids.at(-1).attrs.asset[0],/\/check.svg$/);
+click(render(),'model-profile-1');assert.equal(draft.launch.preferred.harness,'a1');
+profileGlyph(find(render(),'model-profile'),'icons/shell.svg');
 pickModel();view.modelPage.dialog.input.set_value('provider/custom/v1');noMatches(picker());click(picker(),'model-cancel');
 assert.deepEqual(Array.from(draft.changes,c=>c.op),['set-coordinator-launch']);
 key(render(),'group-1-add','enter');view.modelPage.dialog.input.set_value('pi');
@@ -642,6 +722,7 @@ close();
 for(const launch of [null,{preferred:'auto',backups:[backup],effort:'high'}]){
   policy.coordinatorLaunch=launch;open();await flush();
   const caption=launch?'Auto':'Profile settings';
+  profileGlyph(find(render(),'model-profile'),null);
   if(launch){assert.deepEqual(words(find(renderFrame(),'model-login')),['Automatic']);assert.deepEqual(words(find(renderFrame(),'model-profile')),['From plan']);}
   assert.deepEqual(words(find(renderFrame(),'model-primary')),[caption]);
   pickModel();assert.ok(!words(picker()).includes(caption));
@@ -1113,7 +1194,9 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   replies.catalog.coordinatorModels=[{...cli('copilot','claude-opus-5.5'),displayName:'Copilot Named',efforts:['auto','minimal']},cli('claude','claude-opus-5-5','anthropic'),
     cli('claude','opus','anthropic'),cli('opencode','claude-opus-5.5'),{...cli('future','new'),coordinator:'signed-out',saved:true}];
   replies.catalog.coordinatorHarnesses=['claude','copilot','opencode','future'].map(harness=>({harness,efforts:['auto']}));
-  ui.provideProfiles({installed:async()=>[['future','Future'],...installed]});
+  replies.catalog.coordinatorHarnesses[1].available=true;
+  ui.provideProfiles({installed:async()=>({entries:[['future','Future'],...installed.filter(([id])=>id!=='copilot')],
+    icons:new Map([...icons,['copilot',{icon:'copilot.svg',tint:true}]])})});
   replies.catalog.coordinatorHarnesses[2].effortReason='No effort option.';
   replies.catalog.coordinatorReasons={'signed-out':'it is not signed in for this provider.'};
   replies.catalog.coordinatorOmitted={};
@@ -1126,7 +1209,11 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   menu(renderFrame(),'model-reason');
   assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto'],'Coordinator dropdown uses coordinator-only efforts');
   assert.ok(show().includes('No effort option.'));view.modelPage.escape(cx);
-  s.setProfile('copilot');menu(renderFrame(),'model-reason');
+  s.setProfile('copilot');
+  profileGlyph(find(render(),'model-profile'),'copilot.svg');
+  menu(renderFrame(),'model-profile');
+  profileGlyph(find(render(),`model-profile-${s.profiles.findIndex(([id])=>id==='copilot')}`),'copilot.svg');
+  view.modelPage.escape(cx);menu(renderFrame(),'model-reason');
   assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto','Minimal']);
   assert.deepEqual(words(find(render(),'model-primary')),['Copilot Named']);view.modelPage.escape(cx);
   s.acceptModel(true,null,s.coordinatorChoices.find(c=>c.entry.harness==='future'));
@@ -1138,6 +1225,11 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   view.modelPage.refresh(cx);await flush();assert.ok(calls.some(c=>c.verb==='catalog'&&c.command.includes('--refresh')));
   assert.match(show().join(' '),/Could not refresh models for OpenCode/);
   assert.match(show().join(' '),/omitted some coordinator models/);
+  const confirmed=show();
+  view.modelPage.refresh(cx);
+  const [reread,recheck]=h.jobs.splice(0,2);
+  await reread(cx);assert.deepEqual(show(),confirmed,'Manual Refresh retains confirmed notices until both reads settle');
+  await recheck(cx);assert.deepEqual(show(),confirmed);
   replies.catalog.coordinatorModels=[{...cli('codex','model-a','openai'),efforts:['auto','high']},cli('copilot','model-b'),
     {...cli('opencode','model-c'),coordinator:'model-list-unavailable',saved:true}];
   replies.catalog.coordinatorHarnesses=['codex','copilot','opencode'].map(harness=>({harness,efforts:['auto','low']}));
@@ -1157,7 +1249,15 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   let reject;ui.provideProfiles({installed:()=>new Promise((_r,no)=>{reject=no;})});
   open();const read=h.jobs.shift()(cx), detection=h.jobs.shift()(cx);await read;
   assert.ok(!view.modelPage.busy&&!find(render(),'model-primary').attrs.disabled[0]);
-  assert.match(show().join(' '),/Checking installed profiles/);reject(Error('private'));await detection;
-  assert.match(show().join(' '),/Could not check installed profiles/);assert.doesNotMatch(show().join(' '),/isn’t installed|private/);close();
+  quietFrame(render());
+  const checking=view.modelPage.session;
+  checking.setLaunch({effort:checking.launch.effort==='auto'?'high':'auto'});
+  assert.ok(checking.changes.some(c=>c.op==='set-coordinator-launch'));
+  const before=calls.length;await checking.publish();
+  assert.equal(calls.length,before,'Pending profile detection cannot preview or publish a Coordinator edit');
+  reject(Error('private'));await detection;
+  assert.match(show().join(' '),/Could not check installed profiles/);
+  assert.match(show().join(' '),/omitted some coordinator models/);
+  assert.doesNotMatch(show().join(' '),/isn’t installed|private/);close();
 }
 console.log(`PASS: passive, machine-scoped models; private labels, retirement and bounded VM render (${elapsed.toFixed(1)} ms)`);
