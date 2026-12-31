@@ -73,7 +73,8 @@ function profileIssue(s,p,reason){
   if(!s.profiles.some(([id])=>id===p.harness))return `${name} isn’t installed. Choose another profile or reinstall it.`;
   const variant=variantFor(s,p);
   if(!reason&&supported(s,variant))return null;
-  const fix=choiceReason(reason??variant?.reason)||'Refresh models or choose another profile or model.';
+  const verdict=s.facts.catalog.coordinatorReasons?.[variant?.coordinator];
+  const fix=choiceReason(reason??verdict??variant?.reason)||'Refresh models or choose another profile or model.';
   return `${name} cannot run ${caption(s,p)} with these settings. ${fix}`;
 }
 function stageVariant(s,model,harness){
@@ -132,11 +133,12 @@ function project(s) {
       ['Profile', !launch?'Choose model':preferred==='auto'?'From plan':preferred.harness?s.profileName(preferred.harness):'Choose profile'],
     ],
     warning,effortReason,
+    omitted:coordinator.omitted?'Crew omitted some coordinator models because the list was too long.':null,
     discovery:failed.length?`Could not refresh models for ${failed.join(', ')}. Showing the last known list.`:
       !s.discovering&&!s.profiles?'Could not check installed profiles. Try Refresh.':null,
     skipped:plan.candidates.filter(p=>p.status==='skipped').map(p=>{
       const login=s.login(p,true);
-      const reason=p.reason===PICK?'Account unavailable':p.reason?.replace(/-/g,' ');
+      const reason=p.reason===PICK?'Account unavailable':choiceReason(catalog.coordinatorReasons?.[p.reason])||choiceReason(p.reason).replace(/-/g,' ');
       return [caption(s,p),s.profileName(p.harness),login===PICK?null:login,reason].filter(Boolean).join(' · ');
     }),
     next:pending||plan.mode==='legacy'||next?null:preferred==='auto'?chooseModel:

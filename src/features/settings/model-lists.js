@@ -262,7 +262,7 @@ export function modelLists(view,t,cx) {
     .on_size_change(({width},cx)=>{const narrow=width/(page.zoom??1)<660;if(page.current()&&narrow!==!!page.narrow){page.narrow=narrow;cx.notify();}})
     .child(heading(t,d.heading))
     .child(coordinator(t,p))
-    .children([...new Set([p.notice,d.warning,d.discovery,d.effortReason,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
+    .children([...new Set([p.notice,d.warning,d.discovery,d.omitted,d.effortReason,...d.skipped,d.next].filter(Boolean))].map(message=>description(t,message).w_full().text_color(t.blocked)))
     .child(heading(t,d.workers))
     .children(workerCards(t,p,d))
     .child(line().flex_none().child(quiet(t,'model-reset','Reset to starting levels',(_e,cx)=>open(p,cx,'reset'),!p.busy)));

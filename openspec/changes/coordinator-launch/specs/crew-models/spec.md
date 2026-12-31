@@ -179,7 +179,8 @@ Profile SHALL list all installed agent CLIs detected on the selected machine onc
 - **WHEN** a person presses Intelligence Refresh
 - **THEN** Crew is asked for refreshed model listings and unavailable coordinator lists retain their last reported choices with feedback
 - **AND** opening remains passive, installed CLI discovery never blocks unrelated editing, and detection failure is shown as unknown rather than no installed profiles
-- **AND** per-model effort choices take precedence over harness defaults and Crew's effort and unsupported-choice reasons are shown safely
+- **AND** per-model effort choices take precedence over harness defaults and Crew's effort and unsupported-choice reasons from `coordinatorReasons` are shown safely
+- **AND** positive `coordinatorOmitted` counts or an entire advertised coordinator catalog omitted for space produce a visible partial-list notice without affecting worker choices
 
 #### Scenario: Accept a different model
 - **WHEN** a person accepts a different coordinator model

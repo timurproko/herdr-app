@@ -158,7 +158,8 @@ machine’s last confirmed choices from this session or placeholders on first us
 Editing starts only when fresh reads agree on the saved revision. Opening the
 page does not refresh model discovery. Use the header’s **Refresh** to ask Crew
 for fresh model lists, including coordinator-only CLIs on newer Crew. A failed
-listing keeps the last reported list. CLI detection runs separately so other
+listing keeps the last reported list. Intelligence warns when Crew omits models
+from a long list. CLI detection runs separately so other
 settings remain usable while installed profiles are being checked.
 The Coordinator card contains Model, Account, Effort and **Profile**, in that
 order. Profile lists each installed agent CLI on this machine once, even if hidden

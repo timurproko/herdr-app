@@ -132,9 +132,9 @@ const launchNames=new Map();
 export const clearLaunchNames=()=>launchNames.clear();
 
 // Worker inventory is not a fallback for an empty or malformed new catalog.
-function coordinatorCatalog(catalog) {
+function coordinatorCatalog(catalog,advertised=[]) {
   const separate='coordinatorModels' in catalog || 'coordinatorHarnesses' in catalog;
-  if(!separate)return {separate,models:catalog.models.filter(m=>m.coordinator==='supported'),harnesses:catalog.harnesses??[]};
+  if(!separate)return {separate,omitted:advertised.length>0,models:catalog.models.filter(m=>m.coordinator==='supported'),harnesses:catalog.harnesses??[]};
   const {coordinatorModels:models,coordinatorHarnesses:harnesses}=catalog;
   const valid=row=>typeof row?.harness==='string' && !!row.harness;
   if(!Array.isArray(models)||!Array.isArray(harnesses)||!models.every(m=>valid(m)&&typeof m.model==='string'&&m.model)||
@@ -142,11 +142,12 @@ function coordinatorCatalog(catalog) {
     return {separate,models:[],harnesses:[],invalid:true};
   // The added arrays contain only coordinator-exclusive CLIs. Existing agents
   // keep their coordinator verdicts in the original arrays.
-  return {separate,models:[...models,...catalog.models],harnesses:[...harnesses,...(catalog.harnesses??[])]};
+  const omitted=Object.values(catalog.coordinatorOmitted??{}).some(n=>Number.isSafeInteger(n)&&n>0);
+  return {separate,omitted,models:[...models,...catalog.models],harnesses:[...harnesses,...(catalog.harnesses??[])]};
 }
 
 export function modelClient(machine, current, send = invoke) {
-  let home, root, folder, inspection;
+  let home, root, folder, inspection, advertised;
   async function request(args,input) {
     if (!current()) throw failure('obsolete');
     const result = await send(machine, current, [...args, '--json',...(input?['--input','-']:[])],input);
@@ -170,6 +171,7 @@ export function modelClient(machine, current, send = invoke) {
     if (c.capability !== 'dispatch' || !c.explicitHome || !['read','catalog','preview','apply'].every(k => c.actions?.includes(k)) ||
         !['inspect','plan','launch'].every(k => c.coordinator?.includes(k))) throw failure('unsupported');
     if (!/^(?:[A-Za-z]:[\\/]|\/)/.test(root) || /[\0\r\n]/.test(root)) throw failure('invalid-home');
+    advertised=Array.isArray(c.coordinatorHarnesses)?c.coordinatorHarnesses:[];
     home = root;
     return home;
   }
@@ -188,7 +190,7 @@ export function modelClient(machine, current, send = invoke) {
         !inspect.running || inspect.policyReadable === false || !['legacy','managed'].includes(plan.mode) || !Array.isArray(plan.candidates) ||
         !(saved.revision === null || typeof saved.revision === 'string')) throw failure('read');
     if ([catalog,inspect,plan].some(r => r.revision !== saved.revision)) throw failure('stale-revision');
-    const coordinator=coordinatorCatalog(catalog);
+    const coordinator=coordinatorCatalog(catalog,advertised);
     const names=catalogNames(catalog.models);
     coordinator.names=coordinator.separate?catalogNames(coordinator.models):names;
     launchNames.delete(machine);

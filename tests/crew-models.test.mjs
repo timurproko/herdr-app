@@ -1111,10 +1111,13 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   const workers=JSON.stringify(replies.catalog.models);
   const cli=(harness,model,provider='github-copilot')=>({harness,provider,model,coordinator:'supported'});
   replies.catalog.coordinatorModels=[{...cli('copilot','claude-opus-5.5'),displayName:'Copilot Named',efforts:['auto','minimal']},cli('claude','claude-opus-5-5','anthropic'),
-    cli('claude','opus','anthropic'),cli('opencode','claude-opus-5.5'),{...cli('future','new'),coordinator:'unsupported',reason:'Sign in to this provider.'}];
+    cli('claude','opus','anthropic'),cli('opencode','claude-opus-5.5'),{...cli('future','new'),coordinator:'signed-out',saved:true}];
   replies.catalog.coordinatorHarnesses=['claude','copilot','opencode','future'].map(harness=>({harness,efforts:['auto']}));
   ui.provideProfiles({installed:async()=>[['future','Future'],...installed]});
   replies.catalog.coordinatorHarnesses[2].effortReason='No effort option.';
+  replies.catalog.coordinatorReasons={'signed-out':'it is not signed in for this provider.'};
+  replies.catalog.coordinatorOmitted={};
+  replies['--capabilities'].coordinatorHarnesses=['copilot','codex','opencode'];
   open();await flush();const s=view.modelPage.session;
   assert.deepEqual(Array.from(s.coordinatorChoices.filter(c=>replies.catalog.coordinatorModels.some(m=>c.entry.model===m.model)),c=>c.entry.model),['claude-opus-5.5','new','claude-opus-5-5','opus']);
   assert.deepEqual(Array.from(s.coordinatorChoices[0].variants,r=>r.harness),['copilot','opencode']);
@@ -1127,18 +1130,30 @@ click(renderFrame(),'model-2-0-remove');assert.deepEqual(words(find(renderFrame(
   assert.deepEqual(words(options(renderFrame(),'model-reason')),['Auto','Minimal']);
   assert.deepEqual(words(find(render(),'model-primary')),['Copilot Named']);view.modelPage.escape(cx);
   s.acceptModel(true,null,s.coordinatorChoices.find(c=>c.entry.harness==='future'));
-  assert.match(s.invalid,/No compatible profile/);s.setProfile('future');assert.match(await s.publish(),/Sign in to this provider/);
+  assert.match(s.invalid,/No compatible profile/);s.setProfile('future');assert.match(await s.publish(),/not signed in for this provider/);
+  assert.doesNotMatch(show().join(' '),/omitted some/);
   s.discard();
   replies.catalog.coordinatorRefresh={opencode:'unavailable'};
+  replies.catalog.coordinatorOmitted={copilot:12,opencode:3};
   view.modelPage.refresh(cx);await flush();assert.ok(calls.some(c=>c.verb==='catalog'&&c.command.includes('--refresh')));
   assert.match(show().join(' '),/Could not refresh models for OpenCode/);
+  assert.match(show().join(' '),/omitted some coordinator models/);
+  replies.catalog.coordinatorModels=[{...cli('codex','model-a','openai'),efforts:['auto','high']},cli('copilot','model-b'),
+    {...cli('opencode','model-c'),coordinator:'model-list-unavailable',saved:true}];
+  replies.catalog.coordinatorHarnesses=['codex','copilot','opencode'].map(harness=>({harness,efforts:['auto','low']}));
+  replies.catalog.coordinatorReasons={'model-list-unavailable':'its model list could not be read; refresh models.'};
+  await s.refresh();
+  for(const [i,effort] of [[0,'high'],[1,'low']]){
+    const row=replies.catalog.coordinatorModels[i];assert.deepEqual(Array.from(s.efforts(row.harness,true,row),e=>e[0]),['auto',effort]);
+  }
+  s.setLaunch({preferred:cli('opencode','model-c'),effort:'auto'});assert.match(await s.publish(),/its model list could not be read/);s.discard();
   assert.equal(JSON.stringify(s.facts.catalog.models),workers);assert.ok(!s.workerChoices.some(c=>c.entry.harness==='future'));
   for(const rows of [[],null,[{}]]){
     replies.catalog.coordinatorModels=rows;await s.refresh();
     assert.equal(s.coordinatorChoices.length>0,Array.isArray(rows)&&!rows.length,'Empty additions retain existing CLI routes, malformed data grants nothing');assert.ok(s.workerChoices.length);
   }
   delete replies.catalog.coordinatorModels;await s.refresh();assert.equal(s.coordinatorChoices.length,0);
-  delete replies.catalog.coordinatorHarnesses;await s.refresh();assert.ok(s.coordinatorChoices.length);close();
+  delete replies.catalog.coordinatorHarnesses;await s.refresh();assert.ok(s.coordinatorChoices.length);assert.ok(s.content.omitted);close();
   let reject;ui.provideProfiles({installed:()=>new Promise((_r,no)=>{reject=no;})});
   open();const read=h.jobs.shift()(cx), detection=h.jobs.shift()(cx);await read;
   assert.ok(!view.modelPage.busy&&!find(render(),'model-primary').attrs.disabled[0]);
