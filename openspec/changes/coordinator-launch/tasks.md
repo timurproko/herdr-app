@@ -23,6 +23,6 @@
 
 ## 4. Crew settings navigation
 
-- [ ] 4.1 Replace the Crew Profiles and Claude account declarations with a shared Intelligence navigation row above Treehouse. Cover both entry points, machine retention, dirty-page guards, disabled Crew and unchanged neighboring rows in Settings fixtures.
-- [ ] 4.2 Retire the Crew role toggle page and Add a crew profile link without migrating stored data. Exercise stale links, ordinary profile editing and legacy flag, order and account preservation across unrelated saves in plugin and profile fixtures.
-- [ ] 4.3 Align README and `docs/PLUGIN-UI.md` with the two Intelligence routes and retired Crew controls; record the focused windowless fixture coverage in `docs/TESTING.md`.
+- [x] 4.1 Replace the Crew Profiles and Claude account declarations with a shared Intelligence navigation row above Treehouse. Cover both entry points, machine retention, dirty-page guards, disabled Crew and unchanged neighboring rows in Settings fixtures.
+- [x] 4.2 Retire the Crew role toggle page and Add a crew profile link without migrating stored data. Exercise stale links, ordinary profile editing and legacy flag, order and account preservation across unrelated saves in plugin and profile fixtures.
+- [x] 4.3 Align README and `docs/PLUGIN-UI.md` with the two Intelligence routes and retired Crew controls; record the focused windowless fixture coverage in `docs/TESTING.md`.

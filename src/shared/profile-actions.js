@@ -4,8 +4,10 @@ import { composeProfiles } from './profiles.js';
 import { spaceStartFolder } from './directory.js';
 const queue='custom.profile-launches';
 const pending=j=>j.expiresAt>Date.now() && ['queued','starting'].includes(j.phase);
-export function pendingSpaceProfile(spaceId,machine){
-  return (shared(queue)??[]).find(j=>j.space===spaceId && j.machine===machine && pending(j));
+const blocksCoordinator=(job,spaceId)=>job.kind==='coordinator'||job.role==='firstmate'||job.space===spaceId;
+export function pendingSpaceProfile(spaceId,machine,coordinator=false){
+  return (shared(queue)??[]).find(j=>j.machine===machine && pending(j) &&
+    (coordinator?blocksCoordinator(j,spaceId):j.space===spaceId));
 }
 export function coordinatorKey(e){
   const m=e.modifiers??{};
@@ -18,7 +20,7 @@ function enqueue(space,machine,request){
   const originTab=space?.tabs.find(t=>t.active)?.id??null;
   if(active.length>=20)return;
   if(request.kind==='coordinator'){
-    if(active.some(j=>j.machine===machine&&(j.kind==='coordinator'||j.role==='firstmate'||j.space===spaceId)))return;
+    if(active.some(j=>j.machine===machine&&blocksCoordinator(j,spaceId)))return;
   }else if(request.role&&active.some(j=>j.role===request.role&&j.machine===machine))return;
   else if(active.some(j=>j.machine===machine&&j.space===spaceId&&j.originTab===originTab&&j.profile===request.profile&&
     (j.role??null)===request.role))return;

@@ -80,6 +80,7 @@ export function setPluginEnabled(plugin, enabled) {
 
 const field = (plugin, key) => (plugin.settings ?? []).find(s => s.key === key);
 function valid(def, value) {
+  if (def.type === 'navigation') return false;
   if (def.type === 'toggle') return typeof value === 'boolean';
   if (def.type === 'choice') return def.options.some(([v]) => v === value);
   // One of a list the plugin supplies at draw time (it may depend on the machine and change

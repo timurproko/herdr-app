@@ -131,6 +131,8 @@ for(const event of [{modifiers:{control:true}},{modifiers:{shift:true}},{is_held
 assert.equal(state['custom.profile-launches'].length,0);
 key();key();row.attrs.on_click[0]();assert.equal(state['custom.profile-launches'].length,1);
 assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
+state['custom.profile-launches']=[];row.attrs.on_key_down[0]({key:'enter',modifiers:{}},keyCx);
+assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
 state['custom.profile-launches']=[];crewOn=false;row.attrs.on_click[0]();key();assert.equal(state['custom.profile-launches'].length,0);
 assert.equal(find(view.render(),'space-start-coordinator'),undefined);
 const menu=await load('menu');await menu.evaluate();

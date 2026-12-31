@@ -4,17 +4,10 @@ export const profileKey=machine=>`custom.profiles:${JSON.stringify(machine??null
 const safeKey=key=>typeof key==='string'&&key.length>0&&key.length<=100&&!/[\0\r\n]/.test(key)&&!['__proto__','constructor','prototype'].includes(key);
 const string=(v,max=4096)=>typeof v==='string'&&v.length<=max&&!/[\0\r\n]/.test(v)?v.trim():'';
 const args=value=>Array.isArray(value)&&value.length<=128&&value.every(x=>typeof x==='string'&&!x.includes('\0'))&&JSON.stringify(value).length<=16384?value:[];
-// Launch roles are profile metadata bound to the stable profile key, never to a name or
-// executable. 'firstmate' marks a coordinator profile; the launch path must prepare that
-// role through a required plugin gate or refuse (no ordinary-agent fallback).
+// Historical roles are portable profile metadata, not Coordinator launch authority.
 export const PROFILE_ROLES=Object.freeze(['firstmate']);
 export function profileRole(key,...sources){if(key==='terminal')return null;for(const s of sources)if(s&&typeof s==='object'&&s.firstmate===true)return 'firstmate';return null;}
-// A role is a list of ordinary profiles, kept by the plugin that owns the role (Settings ›
-// Plugins). A profile in it stays an ordinary profile: the menus list it under Profiles,
-// launched plainly, and again under the role's own heading, launched with the role.
-// The role list ignores the + menu visibility switch: being in the list is the choice.
-// A role's list has its own order (Settings › Plugins › its page), kept apart from the + menu's
-// Profiles order: `order` is roleOrder(machine, role); profiles not in it follow in their usual order.
+// Preserve the legacy role order independently of + visibility and ordinary order.
 export const roleProfiles=(items,role,order=[])=>{const listed=items.filter(p=>p.key!=='terminal'&&p.role===role),rank=p=>{const at=order.indexOf(p.key);return at<0?order.length+listed.indexOf(p):at;};return[...listed].sort((a,b)=>rank(a)-rank(b));};
 export const plainProfile=p=>p.role?{...p,role:null}:p;
 // Legacy role flags never force an otherwise hidden row into + or Start.

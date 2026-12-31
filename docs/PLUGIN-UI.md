@@ -114,11 +114,12 @@ with no settings fields still gets a Settings disclosure.
 | `text` | full-width field | saved on blur or Enter, `placeholder` |
 | `longtext` | a row with ›, opening a page with a textarea | Apply/Discard footer while changed; `validate(value)` → error text or null, `normalize(value)` maps a stored value to what is shown, `tags: [[tag, meaning]]` are listed under the textarea and typed at the cursor on click, `maxLength` shows a `count / max` counter in the field, `toggle: '<key>'` draws that (hidden) `toggle` setting as a switch on the row, before the › |
 
-| `profiles` | a row with ›, opening a page of the header machine's launch profiles | `role` (one the plugin gates: `gates['profile.role.<role>']`); `title`, the page's name when `label` would repeat its parent; `addLabel`, a button on Settings › Profiles that opens the page (Back returns to Profiles). The page lists the available profiles and any already in the role, each with a switch (in the role or not) and arrows (the role's own order). No edit or remove. Nothing is saved in the plugin's settings: membership and order live with the profiles. |
+| `navigation` | a standard › row opening the plugin’s existing top-level model section | `key` must match `modelPage.section`. No setting is stored. |
 
-A profile in a role stays an ordinary profile: the + menu and the Start page list it under
-Profiles, launched plainly, and again under the role's heading (`ROLE_LABELS`), in the role's
-order, launched with the role, while `pluginGateReady('profile.role.<role>')` holds.
+Crew’s Intelligence row above Treehouse and the sidebar use the same guarded
+navigation with the Settings header machine. The old Profiles toggle page,
+Add a crew profile link and Claude account dropdown are retired. Do not migrate
+profile flags, role order or saved account data when writing unrelated settings.
 
 `hidden: true` keeps a setting out of the block (a list's scope, a generated value).
 
@@ -463,7 +464,7 @@ attachment presentation facts. The former `agentGroupFirst` contribution is remo
 
 ## Ordered model lists
 
-A `profiles` or standalone `longtext` page may declare `place: 'card'`.
+A standalone `longtext` page may declare `place: 'card'`.
 This puts a single label and right chevron after the card’s list sections and
 before Settings, not inside that disclosure. The whole row opens the page on
 click, Enter or Space. It follows the card’s enabled and setup availability
@@ -471,9 +472,9 @@ rules. Back retains the parent scroll position and disclosure state.
 
 A plugin's `modelPage` declaration (`type: 'modelLists'`) opens a machine-scoped
 Settings section, not a portable setting or a Plugins subpage. Match `section`
-to the plugin-gated catalog entry in `settings-sections.js`. `title` names the page. Its `open(machine, current)` creates a view-local session only
-on entry. `refresh()` supplies `content` (the primary choice, ordered backups,
-and grouped worker lists); check `current()` before every command and publication.
+to the plugin-gated catalog entry in `settings-sections.js`. `title` names the page. Its `open(machine, current, installed)` creates a view-local session only
+on entry. `refresh()` supplies `content` (Coordinator fields and grouped worker
+lists); `discover()` checks installed CLI identities independently; check `current()` before every command and publication.
 The header refresh belongs to this page while open. Switching machine creates a
 fresh session. The renderer owns the shared controls, compact layout and bounded
 row batches. No model discovery belongs in plugin checks or panel renders.

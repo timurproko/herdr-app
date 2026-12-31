@@ -37,7 +37,7 @@ export default class NewMenu extends View {
   // First installation only: retain a fixed viewport while the initial catalog loads.
   cx.spawn(async cx=>{try{this.items=await loadProfiles(this.machine);}catch{this.failed=true;}finally{this.loading=false;}cx.notify();});
  }
- canCoordinate(){return this.coordinator&&pluginGateReady('crew.coordinator')&&Boolean(this.activeSpace())&&!pendingSpaceProfile(this.space,this.machine);}
+ canCoordinate(){return this.coordinator&&pluginGateReady('crew.coordinator')&&Boolean(this.activeSpace())&&!pendingSpaceProfile(this.space,this.machine,true);}
  activeSpace(){return spaces().find(s=>s.active&&s.id===this.space&&(s.machine??null)===this.machine);}
  scopeValid(){return this.space?Boolean(this.activeSpace()):!spaces().some(s=>s.active);}
  launch(profile){
@@ -45,7 +45,7 @@ export default class NewMenu extends View {
  }
  dismiss(cx){if(this.onDismiss)this.onDismiss(cx);else closeOverlay(this.menuProps?.overlay);}
  // The shared popup-menu row (ui.js), like every menu in the app.
- row(id,icon,name,action,hint='',enabled=true){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,enabled,onClick:(_e,cx)=>{this.dismiss(cx);action();}}).text_color(t.foreground);}
+ row(id,icon,name,action,hint='',enabled=true,keyboard=false){const t=theme();return menuRow(t,{id,icon,label:name,hint:hint||null,enabled,keyboard,onClick:(_e,cx)=>{this.dismiss(cx);action();}}).text_color(t.foreground);}
  render(){if(this.switcher)return this.switcher.render();const t=theme(),space=this.activeSpace(),visible=launchList(this.items),terminal=visible[0]?.key==='terminal'?visible[0]:null,profiles=visible.filter(p=>p!==terminal);
   const currentPluginRows=new Set(pluginMenuItems('new-tab',{space:this.space,machine:this.machine}).map(item=>item.id));
   // Number keys start the rows as themselves, in the order shown.
@@ -58,7 +58,7 @@ export default class NewMenu extends View {
    .on_key_down((e,cx)=>{
      if(coordinatorKey(e)&&this.canCoordinate()){cx.stop_propagation();this.dismiss(cx);coordinate();return;}
      if(e.modifiers.control||e.modifiers.platform||e.modifiers.alt)return;const profile=/^[1-9]$/.test(e.key)?available[Number(e.key)-1]:null;if(!profile||!this.scopeValid())return;cx.stop_propagation();this.dismiss(cx);this.launch(plainProfile(profile));})
-   .when(this.coordinator&&pluginGateReady('crew.coordinator'),el=>el.child(this.row('new-menu-coordinator',svg('mods/custom-settings/agent.svg').size(U.icon).text_color(t.foreground),'Coordinator',coordinate,'C',this.canCoordinate()).tab_index(0)))
+   .when(this.coordinator&&pluginGateReady('crew.coordinator'),el=>el.child(this.row('new-menu-coordinator',svg('mods/custom-settings/agent.svg').size(U.icon).text_color(t.foreground),'Coordinator',coordinate,'C',this.canCoordinate(),true)))
    .when(Boolean(terminal),el=>el.child(this.row('terminal',glyph(terminal),terminal.name,()=>this.launch(terminal),terminal.run?'':shortcut('tab.new'),this.scopeValid()&&terminal.available===true)))
    .child(menuHeading(t,'Profiles').id('new-menu-agent-heading').h(MENU.heading).flex_none().px(8).pt(8).pb(4))
    .child(v_flex().flex_1().min_h(0).gap(U.rowGap).overflow_y_scrollbar().children(profiles.map(p=>profileRow(p.key,p)))

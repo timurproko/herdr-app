@@ -180,11 +180,15 @@ export function menuItemChrome(t, element, { enabled = true, highlighted = false
   return element.cursor_pointer().hover(s => pointer ? s.bg(t.selected) : s)
     .focus(s => s.bg(t.selected)).when(highlighted, el => el.bg(t.selected));
 }
-export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, danger = false, onClick, onHover = null, accessibility = label }) {
+export function menuRow(t, { id, icon = null, label, hint = null, detail = null, trailing = null, reserveCheck = false, highlighted = false, enabled = true, dim = true, pointer = true, danger = false, keyboard = false, onClick, onHover = null, accessibility = label }) {
   return menuItemChrome(t, div().id(id), { enabled, highlighted, pointer })
     .flex().h(U.row).flex_none().px(8).gap(U.gap).items_center().rounded(U.radius)
     .role('button').accessibility_label(accessibility).when(danger,el=>el.text_color(t.ansi1))
     .when(!enabled && dim, el => el.disabled(true).opacity(0.4))
+    .when(keyboard && enabled, el => el.tab_index(0).on_key_down((e,cx)=>{
+      if(!['enter','space',' '].includes(e.key)||e.repeat||e.is_held||Object.values(e.modifiers??{}).some(Boolean))return;
+      cx.stop_propagation();onClick(e,cx);
+    }))
     .when(Boolean(onHover), el => el.on_hover((over, cx) => onHover(over, cx)))
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(icon !== null, el => el.child(slot(typeof icon === 'string' ? svg(icon).size(U.smallIcon).text_color(t.muted) : icon)))
@@ -676,9 +680,6 @@ export function rolePillButton(t, { id, label, tooltip = null, enabled = true, r
     .on_key_down((e, cx) => { if (['enter', 'space', ' '].includes(e.key)) { cx?.stop_propagation(); if (enabled) onClick(e, cx); } })
     .on_click((e, cx) => { cx?.stop_propagation(); if (enabled) onClick(e, cx); });
 }
-export const ROLE_LABELS = Object.freeze({ firstmate: 'Crew' });
-// The pill that starts a profile in its role (+ menu, Start page).
-export const ROLE_ACTIONS = Object.freeze({ firstmate: 'Start Crew' });
 // Glyph and hit target are separate. Fixed slots preserve the text rail even
 // for different program logos and while hover-only actions appear.
 export function slot(child, size = U.icon) {

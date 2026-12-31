@@ -127,7 +127,8 @@ async function load(file, deps, context) {
   const {token,expiresAt,...captured}=jobs[0];
   same(captured,{phase:'queued',machine:'pc2',space:'pc2/space',originTab:'pc2/tab',shell:['bash'],kind:'coordinator',name:'Coordinator'});
   coordinate();
-  world[0].id='pc2/other';a.launchCoordinator('pc2/other','pc2');world[0].id='pc2/space';
+  world[0].id='pc2/other';assert.ok(a.pendingSpaceProfile('pc2/other','pc2',true));assert.ok(!a.pendingSpaceProfile('pc2/other','pc2'));
+  a.launchCoordinator('pc2/other','pc2');world[0].id='pc2/space';
   assert.equal(shared.get('custom.profile-launches').length, 1, 'Repeated clicks and a second marked profile cannot queue another coordinator while one is pending');
   a.launchSpaceProfile(plain, 'pc2/space', 'pc2');
   jobs = shared.get('custom.profile-launches');
@@ -361,7 +362,7 @@ async function load(file, deps, context) {
   assert.ok(!scripts.includes('accounts'),'No failed plan falls back to the profile account');
 }
 
-// --- 4b. Crew: its profiles are a Settings page (not a section); gate readiness; space tags -------
+// --- 4b. Crew gate readiness and space tags --------------------------------------
 {
   const state = {};
   let hostPanes = [], hostTerminals = [];
@@ -430,4 +431,4 @@ async function load(file, deps, context) {
   assert.equal(reply.ok, false); assert.equal(calls.filter(c => c[0] === 'terminal.run').length, 0, 'A role launch without its home never starts an ordinary agent');
 }
 
-console.log('PASS: Firstmate profile role: key-bound persistence through rename/reorder/uncheck, captured one-at-a-time launch jobs, fail-closed gate (disabled plugin, other machine, non-A1 command, missing clone, live owner, unreadable revision), prepared home cwd/labels with literal argv, unchanged ordinary launches, no replay across mounted copies, worker-side validation (no agents, cores or machines)');
+console.log('PASS: legacy profile preservation, dedicated coordinator requests, managed choices, repair, owner and scope guards, ordinary launch isolation and no replay (fake transports)');

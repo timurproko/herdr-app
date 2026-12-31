@@ -907,50 +907,7 @@ const PROJECTS = Object.freeze({
   },
 });
 
-// --- Crew profiles ---------------------------------------------------------------
-// Which profiles start a coordinator, and in what order, is the `profiles` setting below: a
-// page in Settings listing the machine's profiles with a switch and arrows each. They then show
-// under Crew in the + menu and on the Start page, and still under Profiles as themselves.
-
-// --- Claude accounts on a machine -------------------------------------------------
-// The saved accounts of the account switcher on that machine, read with its own `list`.
-// Output: helper=<1 or empty>, then its lines ("1. name@example.com  (Org, plan)").
-// Read-only; no token file is opened here.
-export const claudeAccountsScript = () => [
-  "$ErrorActionPreference = 'Stop'",
-  "$helper = Join-Path $env:USERPROFILE '.claude\\plugins-local\\account-switcher\\bin\\session-dir.js'",
-  "if (-not (Test-Path -LiteralPath $helper -PathType Leaf)) { 'helper='; exit 0 }",
-  "'helper=1'",
-  '& node $helper list',
-  'exit 0',
-].join('\n');
-// { helper, accounts: [{ email, label }] } from that output. An account is shown by its email
-// alone: the organisation and plan the switcher prints after it are left out.
-export function parseClaudeAccounts(stdout) {
-  const lines = String(stdout ?? '').split(/\r?\n/).map(l => l.trim());
-  const accounts = [];
-  for (const line of lines) {
-    const m = line.match(/^\d+\.\s+(\S+@\S+)(?:\s+\((.*)\))?$/);
-    if (m && CLAUDE_ACCOUNT.test(m[1]) && !accounts.some(a => a.email === m[1])) accounts.push({ email: m[1], label: m[1] });
-  }
-  return { helper: lines.includes('helper=1'), accounts };
-}
-// The list is also kept in shared state per machine, so the Settings dropdown can draw it
-// without asking the machine on every frame. Names and organisation labels only.
-const ACCOUNTS_KEY = 'custom.crew.claude-accounts';
 const machineKey = machine => machine ?? '';
-export const knownClaudeAccounts = machine => {
-  const list = shared(ACCOUNTS_KEY)?.[machineKey(machine)];
-  return Array.isArray(list) ? list.filter(o => Array.isArray(o) && CLAUDE_ACCOUNT.test(o[0] ?? '')).map(([email]) => [email, email]) : [];
-};
-const claudeAccounts = cx => once(cx, 'claude-accounts', async () => {
-  if (!(await platform(cx)).windows) return { helper: false, accounts: [] };
-  const r = await ps(cx, claudeAccountsScript(), CHECK_TIMEOUT, true);
-  if (r.code !== 0) return { helper: false, accounts: [], error: tail(r.stderr) || `Exited with ${r.code}.` };
-  const list = parseClaudeAccounts(r.stdout);
-  setShared(ACCOUNTS_KEY, { ...(shared(ACCOUNTS_KEY) ?? {}), [machineKey(machineOf(cx))]: list.accounts.map(a => [a.email, a.label]) });
-  return list;
-});
 
 // --- pooled working copies: the shared delivery workflow's one machine setting ------------
 // Whether task copies on a machine come from the treehouse pool is decided by the shared
@@ -991,8 +948,6 @@ const pooledCopies = cx => once(cx, 'pooled-copies', async () => {
 // --- Dedicated managed Coordinator gate --------------------------------------
 
 export const ROLE_LABEL = Object.freeze({ home: 'custom.crew.home', profile: 'custom.crew.profile', version: 'custom.crew.version' });
-// What the account switcher accepts as an account: an email, a prefix of one, or a number.
-export const CLAUDE_ACCOUNT = /^[A-Za-z0-9._@+-]{1,100}$/;
 
 // Live terminals on `machine` (null: this computer) already running as a crew coordinator.
 // `hc ls` lists every machine; addresses of other machines are prefixed `name/`.
@@ -1058,14 +1013,7 @@ export default {
     { key: WORKER_SPACE_SETTING, type: 'toggle', hidden: true, default: false },
     // Shown at the top of Requirements: it is where everything in that list is checked and installed.
     { key: 'machine', type: 'machine', place: 'requirements', default: null, label: 'Machine' },
-    // A dropdown of the accounts saved on that machine (read each time the requirements are
-    // checked). Nothing stored means the first one, which is what the list then shows.
-    // A page of the machine's profiles: which start a coordinator (role `firstmate`). Settings ›
-    // Profiles links to it with `addLabel`.
-    { key: 'profiles', type: 'profiles', role: 'firstmate', label: 'Profiles', title: 'Crew profiles', addLabel: 'Add a crew profile',
-      about: 'Which profiles can start a crew coordinator: Start Crew on their row in + and on the Start page.' },
-    { key: 'claudeAccount', type: 'select', default: '', label: 'Claude account', about: 'The saved account Claude Code workers start as.',
-      empty: 'No saved accounts on this machine', options: cx => knownClaudeAccounts(cx.setting('machine') ?? null) },
+    { key: models.section, type: 'navigation', label: models.label },
     // Lives on the machine, not in this plugin's saved settings: shown where treehouse is
     // installed, read with every requirements check and changed through `delivery pool`.
     { key: 'pooledCopies', type: 'toggle', default: false, label: 'Treehouse (pooled working copies)',
@@ -1088,10 +1036,7 @@ export default {
     { id: 'crew', updates: true, updateReceipt: readCrewUpdateReceipt, label: 'Crew tool', about: `A clone of ${CREW_SOURCE.url} in ~/.crew/core on that machine.`,
       check: reachable(async cx => {
         const p = await crewProbe(cx, true);
-        if (!cx.updateCheck) {
-          await claudeAccounts(cx).catch(() => null); // refreshes the Settings dropdown
-          await pooledCopies(cx).catch(() => null);
-        }
+        if (!cx.updateCheck) await pooledCopies(cx).catch(() => null);
         if (p.unsupported) return { status: 'recommended', fix: null, detail: UNSUPPORTED };
         if (p.error) return { status: 'error', detail: p.error };
         if (!p.tool) return { status: 'missing', update: false, detail: 'Not installed.' };

@@ -8,8 +8,7 @@ import { applyProfileVisibility, cachedProfiles, composeProfiles, loadProfiles, 
 import { showTerminals } from './terminals-ui.js';
 import { M, sectionAction, sectionStack } from './modal-layout.js';
 import { settingsSectionRow as sectionRow } from './settings-kit.js';
-// Roles (crew coordinator) are not edited here: the plugin that owns a role keeps its list
-// of profiles (Settings › Plugins › Crew › Profiles). Editing a profile keeps its role.
+// Editing ordinary fields preserves any legacy crew flags.
 export function initProfiles(owner,cx) {
  owner.profileMachine=owner.settingsMachine??null;
  owner.profileItems=cachedProfiles(owner.profileMachine);if(!owner.profileItems.length)owner.profileItems=composeProfiles(owner.profileMachine,[]);
@@ -72,9 +71,7 @@ export function profilesPage(owner,t,cx,listOnly=false) {
   .when(Boolean(owner.profileError),el=>el.child(description(t,owner.profileError).text_color(t.blocked)))
   .child(sectionAction(h_flex()).id('st-profile-actions')
     .gap(8)
-    .child(owner.button(t,'st-profile-add','Add a profile',(_e,cx)=>edit(owner,null,cx)))
-    // A plugin's role page (Crew: "Add a crew profile"), opened with Back to Profiles.
-    .children((owner.roleLinks?.()??[]).map(link=>owner.button(t,`st-profile-add-${link.plugin.id}-${link.def.key}`,link.def.addLabel,(_e,cx)=>owner.openRoleLink(link,cx)))))
+    .child(owner.button(t,'st-profile-add','Add a profile',(_e,cx)=>edit(owner,null,cx))))
   .child(v_flex().id('st-profile-list').relative().border_t(1).border_color(t.border)
     .on_mouse_move((e,cx)=>{if(!owner.profileDrag?.active||!e.local_position)return;owner.profileDragPoint={x:e.local_position.x/settings().zoom+10,y:e.local_position.y/settings().zoom+14};cx.notify();})
     .on_mouse_up('left',(_e,cx)=>finishProfileDrag(owner,cx))

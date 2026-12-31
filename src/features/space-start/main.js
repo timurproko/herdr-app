@@ -44,11 +44,11 @@ export default class SpaceStart extends View {
   coordinator() { return pluginGateReady('crew.coordinator'); }
   profileItems() { return launchList(this.allProfiles()); }
   displayState() {
-    return JSON.stringify([this.profileItems(), this.coordinator(), pendingSpaceProfile(this.spaceId, this.machine) ?? null]);
+    return JSON.stringify([this.shown, this.profileItems(), this.coordinator(), !!pendingSpaceProfile(this.spaceId, this.machine), !!pendingSpaceProfile(this.spaceId,this.machine,true)]);
   }
-  row(t, id, icon, name, action, { enabled = true, hint = '' } = {}) {
+  row(t, id, icon, name, action, { enabled = true, hint = '', keyboard = false } = {}) {
     // The shared popup-menu row (ui.js), like the + menu's.
-    return menuRow(t, { id, icon, label: name, hint: hint || null, enabled, dim: false,
+    return menuRow(t, { id, icon, label: name, hint: hint || null, enabled, keyboard, dim: false,
       onClick: () => action() })
       .text_size(U.font).text_color(t.foreground);
   }
@@ -62,7 +62,8 @@ export default class SpaceStart extends View {
     this.displayKey = this.displayState();
     const launch = profile => { if (space && !pendingSpaceProfile(this.spaceId, this.machine)) launchSpaceProfile(profile, this.spaceId, this.machine); };
     const glyph = p => p.icon ? (p.tint ? svg(p.icon).size(U.icon).text_color(t.foreground) : image(p.icon).size(U.icon)) : svg('icons/shell.svg').size(U.icon);
-    const coordinate=()=>{if(this.coordinator()&&this.shown&&!pendingSpaceProfile(this.spaceId,this.machine))launchCoordinator(this.spaceId,this.machine);};
+    const canCoordinate=()=>this.shown&&space?.active&&this.coordinator()&&!pendingSpaceProfile(this.spaceId,this.machine,true);
+    const coordinate=()=>{if(canCoordinate())launchCoordinator(this.spaceId,this.machine);};
     const profileRow = (p, id) => {
       const enabled = Boolean(space?.active && !pending && p.available === true);
       return this.row(t, id, glyph(p), p.name, () => launch(plainProfile(p)), {
@@ -77,7 +78,7 @@ export default class SpaceStart extends View {
       .track_focus(this.handle)
       .on_mouse_down('left', () => this.handle.focus())
       .on_key_down((e, cx) => {
-        if(coordinatorKey(e)&&this.coordinator()&&space?.active&&!pending){cx.stop_propagation();coordinate();return;}
+        if(coordinatorKey(e)&&canCoordinate()){cx.stop_propagation();coordinate();return;}
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
         const profile = /^[1-9]$/.test(e.key) ? available[Number(e.key) - 1] : null;
         if (!profile || !space?.active || pending) return;
@@ -87,7 +88,7 @@ export default class SpaceStart extends View {
       // Same spacing as the + menu: 4px surface padding, rows U.rowGap apart, same headings.
       .child(v_flex().id('space-start-content').w_full().max_w(308).min_h(0).gap(U.rowGap)
         .p(4).rounded(8).border_1().border_color(t.border).bg(`${t.foreground}03`).text_size(U.font)
-        .when(this.coordinator(),el=>el.child(this.row(t,'space-start-coordinator',svg('mods/custom-settings/agent.svg').size(U.icon).text_color(t.foreground),'Coordinator',coordinate,{hint:'C',enabled:Boolean(space?.active&&!pending)}).tab_index(0)))
+        .when(this.coordinator(),el=>el.child(this.row(t,'space-start-coordinator',svg('mods/custom-settings/agent.svg').size(U.icon).text_color(t.foreground),'Coordinator',coordinate,{hint:'C',keyboard:true,enabled:Boolean(canCoordinate())})))
         .when(Boolean(terminal), el => el.child(profileRow(terminal, 'space-start-terminal')))
         .when(profiles.length > 0, el => el
           .child(heading('Profiles', 'space-start-profiles-heading'))

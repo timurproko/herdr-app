@@ -151,8 +151,11 @@ core privileges are **not** part of `npm test` and require separate approval.
 
 ## Crew Intelligence
 
-Open **Settings → Intelligence** in the sidebar after Usage. The entry appears
-when the Crew plugin is enabled. While refreshing, the Settings header’s Refresh
+With Crew enabled, open **Settings → Intelligence** after Usage in the sidebar,
+or **Settings → Plugins → Crew → Settings → Intelligence** above Treehouse.
+Both open the same page on the selected machine. Choose the coordinator’s profile
+and account there, not in Plugins or the ordinary profile editor.
+While refreshing, the Settings header’s Refresh
 icon spins without adding a loading line above the cards. The cards show the selected
 machine’s last confirmed choices from this session or placeholders on first use.
 Editing starts only when fresh reads agree on the saved revision. Opening the
@@ -1443,7 +1446,7 @@ startup-profile execution and the transient first-space terminal.
   remain visible but ignore clicks. Pending launches also ignore clicks without
   dimming text/icons, adding an “Opening…” line, or shifting content.
   The tab bar's **+** stays available. Both launch paths use
-  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-models)
+  the same selected-machine profiles and startup worker. A [managed Crew start](#crew-intelligence)
   uses Crew’s chosen command instead of the profile’s arguments.
 
 Empty spaces remember the last observed live working directory, including remote

@@ -2100,7 +2100,9 @@ profile discovery supplies installed executable identities before menu visibilit
 and without interpreting role flags or copying profile arguments. Crew's
 `coordinatorHarnesses` and `coordinatorModels` extend the original agents'
 coordinator catalog, efforts and compatibility. Model efforts override CLI
-defaults. Only explicit Refresh requests fresh model listings; cached machine
+defaults. Compact verdict codes use `coordinatorReasons`; `coordinatorOmitted`
+counts or the absence of all advertised additions signal a partial catalog.
+Only explicit Refresh requests fresh model listings; cached machine
 profile discovery completes independently without blocking policy editing. The picker offers every reported model, grouping only
 identical provider/model pairs and retaining their CLI variants. A Copilot Claude
 model is not an alias for a Claude Code model. The worker picker and Not in use
