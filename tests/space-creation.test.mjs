@@ -78,7 +78,8 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   launches.namespace.startProfileLaunches({},cx);await drain();await drain();
   return sharedValues.get('custom.profile-launches')[0];
  };
- return {request,start,drain,coordinator,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+ const render=async()=>{(await load('launches')).namespace.startProfileLaunches({},cx);await drain();};
+ return {request,start,drain,coordinator,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
   setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
@@ -170,5 +171,27 @@ for(const options of [{omitStart:true},{noSpace:true,startPage:false},{noSpace:t
  const h=await harness({empty:true,eager:true,slow:30000,answer:35000});h.setStart(false);
  const job=await h.coordinator();
  assert.equal(job.phase,'done');assert.equal(h.gates.length,1);assert.equal(h.execs.filter(e=>e.command==='node').length,1);assert.equal(h.notices.length,0);
+}
+// With the Start page off, a space that appears after the job gave up loses the request tag and gets no Coordinator.
+for(const machine of [null,'pc2']){
+ const h=await harness({machine,empty:true,eager:true,slow:70000});h.setStart(false);
+ const job=await h.coordinator();
+ assert.equal(job.phase,'failed');assert.equal(h.world().length,0);assert.match(h.notices.at(-1).body,/did not open/);
+ await h.advance();await h.render();await h.render();
+ const[space]=h.world();assert.deepEqual(space.tabs.map(t=>t.name),[''],'The late space keeps no internal name');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1);
+ assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);assert.equal(h.notices.length,1);
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);
+}
+// Selecting another space while the new one opens ends the wait at once and releases the job.
+for(const startPage of [true,false]){
+ const h=await harness({empty:true,eager:true,bystander:true});h.setStart(startPage);
+ const began=h.now(),job=await h.coordinator();
+ assert.equal(job.phase,'failed');assert.ok(h.now()-began<5000,'No wait for the full limit');
+ assert.ok(job.expiresAt<=h.now()+1000,'Coordinator is available again');
+ assert.equal(h.notices.length,1);assert.equal(h.notices[0].body,'Another space was selected, so Coordinator was not started.');
+ assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
+ assert.equal(h.world().find(s=>s.active).id,'bystander');
+ assert.ok(!h.world().flatMap(s=>s.tabs).some(t=>t.name.startsWith('__custom-start-')));
 }
 console.log('PASS: local/remote Windows/Linux/macOS native argv wrapping, profile-before-inner sentinel, blocked/takeover timeout retention, acknowledged swap, exact targets and no replay');

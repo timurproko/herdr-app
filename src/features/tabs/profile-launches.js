@@ -62,13 +62,31 @@ function managedCommand(plan, cwd) {
   return ['crew','coordinator','launch','--home',home,'--expect',revision,'--new','--choice',choiceToken];
 }
 
+// Request tags whose space had not appeared when its job gave up (Start page off only: the tag
+// names that space's first tab).
+const LATE_TAGS = 'custom.late-space-tags';
+const taggedTab = (machine, tag) => spaces().filter(s => (s.machine ?? null) === machine).flatMap(s => s.tabs).find(t => t.name === tag);
+
+// A space that appears after its job ended keeps no internal name and receives nothing else.
+function clearLateSpaceTags(cx) {
+  if (!(shared(LATE_TAGS) ?? []).some(l => taggedTab(l.machine, l.tag))) return;
+  cx.spawn(async cx => {
+    await cx.sleep(0);
+    setShared(LATE_TAGS, (shared(LATE_TAGS) ?? []).filter(l => {
+      const tab = taggedTab(l.machine, l.tag);
+      if (tab) run('tab.rename', { id: tab.id, name: '' });
+      return !tab;
+    }));
+  });
+}
+
 // A Coordinator request made with no open space: ask for one as New space does, then bind the
 // job to that request's own space, never to whatever else is open or selected.
 async function openJobSpace(job, cx, live) {
   const tag = `__custom-start-${job.token}`, startPage = spacePreferences().showStartPage;
   if (!requestSpaceStart({ machine: job.machine ?? '' }, tag)) return null; // It reported why.
   const until = Date.now() + SPACE_CREATION_LIFETIME + 5000; // Within the job's own lifetime.
-  let id = null, finished = !startPage;
+  let id = null, finished = !startPage, away = 0;
   while (live() && Date.now() < until) {
     if (startPage) {
       const request = creationProgress().requests.find(r => r.token === tag);
@@ -82,16 +100,21 @@ async function openJobSpace(job, cx, live) {
         run('tab.rename', { id: opened.tabs.find(t => t.name === tag).id, name: '' });
       }
     }
-    const space = finished && id && spaces().find(s => s.id === id && s.active && (s.machine ?? null) === job.machine);
-    const tab = space && space.tabs.find(t => t.active);
+    const space = finished && id && spaces().find(s => s.id === id && (s.machine ?? null) === job.machine);
+    const tab = space && space.active && space.tabs.find(t => t.active);
     if (tab) return { space: id, originTab: tab.id };
+    // The space opened but another one stays selected. A second covers the host still selecting it.
+    away = space && !space.active && spaces().some(s => s.active) ? away + 1 : 0;
+    if (away > 10) throw Error('Another space was selected, so Coordinator was not started.');
     await cx.sleep(100);
   }
+  if (!startPage && !id) setShared(LATE_TAGS, [...(shared(LATE_TAGS) ?? []), { machine: job.machine, tag }].slice(-20));
   throw Error('The new space did not open, so Coordinator was not started.');
 }
 
 export function startProfileLaunches(owner, cx) {
   if (!cx?.spawn) return;
+  clearLateSpaceTags(cx);
   owner.profileLaunches ??= new Set();
   const key = 'custom.profile-launches';
   for (let job of shared(key) ?? []) {
