@@ -68,11 +68,13 @@ export async function createSpaceAtStart(job,cx,live,record) {
     check();
     const argv=windows ? ['cmd.exe','/d','/q'] : ['/bin/sh','-c','unset ENV BASH_ENV; exec /bin/sh -i'];
     run('space.new',{machine:job.machine??'',...(job.folder?{folder:job.folder}:{}),tab:job.token,argv,focus:false});asked=true;
+    // A reload from here on leaves only the ledger to say which tag may still arrive.
+    record({sent:true,machine:job.machine});
     const space=await wait(()=>{
       const matches=spaces().filter(s=>!prior.has(s.id) && (s.machine??null)===job.machine && s.tabs.some(t=>t.name===job.token));
       return matches.length===1 ? matches[0] : null;
     });
-    id=space.id;record(id);
+    id=space.id;record({space:id});
     const initial=space.tabs.find(t=>t.name===job.token), initialId=initial.id;
     const shell=await wait(()=>{
       const members=panes().filter(p=>p.tab===initialId);
@@ -121,14 +123,17 @@ export function startSpaceCreations(_owner,cx) {
   // receiver live without publishing a new timestamp on every 250ms tick.
   const renew=state.receiver?.id!==RECEIVER || state.receiver.until-now<=750;
   if(renew)state.receiver={id:RECEIVER,until:now+2000};
-  const requestCount=state.requests.length;let interrupted=false;
+  const requestCount=state.requests.length, unfinished=[];let interrupted=false;
   state.requests=state.requests.filter(j=>pending(j) || j.until>now).map(j=>{
     if(pending(j) && (j.receiver!==RECEIVER || j.until<=now)) {
-      interrupted=true;return {...j,phase:'failed',until:now+1000};
+      interrupted=true;if(j.sent)unfinished.push(j);
+      return {...j,phase:'failed',until:now+1000};
     }
     return j;
   });
   if(renew || interrupted || state.requests.length!==requestCount)saveCreationProgress(state);
+  // Only requests that have just ended: a running one still finds its space by this tag.
+  for(const j of unfinished)rememberLateSpaceTag(j.machine,j.token);
   if(interrupted)spaceCreationNotice('Opening a space was interrupted. Check spaces before trying again.');
   for(const job of spaceCreations()) {
     if(job.receiver!==RECEIVER || job.phase!=='queued')continue;
@@ -143,7 +148,7 @@ export function startSpaceCreations(_owner,cx) {
     cx.spawn(async cx=>{
       await cx.sleep(0);
       try {
-        await createSpaceAtStart(job,cx,live,space=>update({space}));
+        await createSpaceAtStart(job,cx,live,update);
         update({phase:'done',until:Date.now()+1000});
       } catch(error) {
         // Expiry can happen inside admission before the lifecycle tick. Report
