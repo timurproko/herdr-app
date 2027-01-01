@@ -28,6 +28,13 @@ One category's success does not grant another category's permission. Core source
 hashes in `tools/contracts/herdr-core-reviewed.json` transcribe the existing
 `docs/TAB-MOVE-CORE-0.1.22-REVIEW.md` review, not a new approval.
 
+Stock baselines record the installed Windows bytes: each file's text uses CRLF line
+endings. The proposal compares candidate source in that same form, so a release whose
+only difference is line endings does not look changed. A release's baseline is recorded
+from its Windows release archive and verified by finding each file's CRLF bytes in the
+executable; running no host. `settings.json` is app state and is not recorded.
+See [the 0.1.21 review](HERDR-0.1.21-REVIEW.md).
+
 No automatic source adoption, native binary execution, deployment, Core connection,
 process restart or live session test is part of this tooling. Newer capable hosts
 continue working; unknown native bytes skip optional patches with advisories.

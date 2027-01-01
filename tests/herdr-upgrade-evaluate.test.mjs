@@ -5,9 +5,12 @@ import {HOST_CONTRACT} from '../src/integration/herdr/compatibility.js';
 import {hostSourceFacts} from '../tools/host-api-facts.mjs';
 import {inventoryHash} from '../tools/check-tab-move.mjs';
 import {reviewInventory,gitBlob,sha256} from '../tools/herdr-upgrade-releases.mjs';
-import {parseCommands,sdkSurface,surfaceChanges,sourceRepository,StepRunner,testEnvironment,runCheck,evaluateCandidate,walkSources} from '../tools/herdr-upgrade-evaluate.mjs';
+import {parseCommands,sdkSurface,surfaceChanges,sourceRepository,StepRunner,testEnvironment,runCheck,evaluateCandidate,walkSources,installedStockBytes} from '../tools/herdr-upgrade-evaluate.mjs';
 const root=process.cwd(),scratch=fs.mkdtempSync(path.resolve('.artifacts/herdr-eval-'));
 try {
+  // Intent: Herdr 0.1.21 baseline review. Reviewed Windows stock files are CRLF; an LF source file must compare equal to its installed form.
+  assert.equal(sha256(installedStockBytes(Buffer.from('line one\nline two\n'))),sha256(Buffer.from('line one\r\nline two\r\n')));
+  assert.equal(sha256(installedStockBytes(Buffer.from('already\r\ncrlf\r\n'))),sha256(Buffer.from('already\r\ncrlf\r\n')));
   const text='pub const COMMANDS: &[Command] = &[\n cmd("tab.new", &[opt("space"), req("id")], "About"),\n];';
   assert.deepEqual(parseCommands(text)['tab.new'],[{name:'space',required:false},{name:'id',required:true}]);
   assert.throws(()=>parseCommands(text.replace('opt("space")','newArg()')),/arguments/);
