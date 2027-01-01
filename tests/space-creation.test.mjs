@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
-async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false}={}) {
+async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0}={}) {
  let clock=1000,seq=0;
  const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
@@ -12,10 +12,15 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const clone=v=>JSON.parse(JSON.stringify(v));
  function flush(){for(const[name,a]of pending.splice(0)){
   if(name==='space.new'){
+   if(slow&&clock<1000+slow){pending.push([name,a]);continue;}
+   // Someone opens and selects a space of their own before the requested one appears.
+   if(bystander)world.push({id:'bystander',machine:a.machine||null,active:true,tabs:[{id:'bystander-tab',name:'Mine',active:true}]});
+   if(noSpace)continue;
    const id=(a.machine?a.machine+'/':'')+'new-'+(++seq),tab=id+'-shell';
    if(!world.some(s=>s.active))world.forEach(s=>s.active=false);
    world.push({id,machine:a.machine||null,active:!world.some(s=>s.active),folder:a.folder??'/home/test',tabs:[{id:tab,name:a.tab,active:true}]});
    // Native space.new wraps even fixed argv in the user's startup shell.
+   if(!a.argv){members.push({tab,pane:tab+'-pane',terminal:tab+'-terminal',program:{shell:true}});continue;}
    const launch=nativeSpaceLaunch(a.argv,{platform,remote:Boolean(a.machine),profile});nativeLaunches.push(launch);
    members.push({tab,pane:tab+'-pane',terminal:tab+'-terminal',...launch.terminal});
   }else if(name==='tab.new'){
@@ -31,31 +36,49 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
    if(closeFail)continue;
    s.tabs=s.tabs.filter(t=>t.id!==a.id);s.tabs[0].active=true;members=members.filter(p=>p.tab!==a.id);
   }else if(name==='tab.rename')world.flatMap(s=>s.tabs).find(t=>t.id===a.id).name=a.name;
+  else if(name==='tab.select'&&eager)world.forEach(s=>{if(s.tabs.some(t=>t.id===a.id))s.tabs.forEach(t=>t.active=t.id===a.id);});
   else if(name==='space.select')world.forEach(s=>s.active=s.id===a.id);
-  else if(name==='tab.move'||name==='tab.settle')assert.fail('Lifecycle must not edit a space during preparation');
+  else if(name==='tab.move'||name==='tab.settle'){if(!a.id.startsWith('bystander'))assert.fail('Lifecycle must not edit a space during preparation');}
   else assert.fail('Unexpected command '+name);
  }}
  const host={checking:()=>false,spaces:()=>world,panes:()=>members,machines:()=>[...ready].map(([name,layout])=>({name,layout})),window:()=>({platform}),
+ readTextFile:async()=>'fixture worker',appHome:()=>'C:/app',
  shared:key=>sharedValues.get(key),setShared:(key,value)=>sharedValues.set(key,clone(value)),focused:()=>null,
- notify:n=>notices.push(n),exec:async(command,args,options)=>{execs.push({command,args,options});return {code:command==='cmd.exe'&&platform!=='windows'?127:0,stdout:'custom-start-shell'};},
+ notify:n=>notices.push(n),exec:async(command,args,options)=>{execs.push({command,args,options});
+  if(command==='node'){const request=JSON.parse(args.at(-1)),space=world.find(s=>s.id===(options.on?options.on+'/':'')+request.space);
+   space.tabs.push({id:(options.on?options.on+'/':'')+'coordinator',name:'Coordinator',active:false});
+   return {code:0,stdout:JSON.stringify({ok:true,space:request.space,tab:'coordinator'})};}
+  return {code:command==='cmd.exe'&&platform!=='windows'?127:0,stdout:'custom-start-shell'};},
  run:(name,args)=>{if(name.startsWith('custom-tabs.')){service.namespace.routeSpaceCreation(name.slice('custom-tabs.'.length),cx);return;}calls.push([name,clone(args)]);if(throwStart&&name==='tab.new')throw Error('fixture: refused Start');pending.push([name,clone(args)]);}};
  const memory={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
  const context=vm.createContext({sessionStorage:memory,Date:class extends Date{static now(){return clock;}},Math,window:{refresh(){}}}),cache=new Map();
- const mocks={'./host.js':host,'./directory.js':{spaceDirectory:s=>({cwd:s.folder}),rememberSpaceDirectory(){}}};
+ const managed={home:'D:\\Crew',revision:'a'.repeat(64),choiceToken:'b'.repeat(64)},gates=[];
+ const mocks={'./plugins.js':{pluginGateReady:()=>true,pluginTransform:async(_n,argv)=>argv,pluginGate:async(_n,context)=>{gates.push(context);
+  if(answer){clock+=answer;assert.ok(context.isCurrent(),'The job outlives the space wait and the choice dialog');}
+  return {ok:true,plugin:'crew',value:{cwd:managed.home,managed,env:{PATH:'C:/crew'}}};}},
+  './settings-dialog.js':{openSettings(){assert.fail('Unexpected repair');}},'./host.js':host,'./directory.js':{spaceDirectory:s=>({cwd:s.folder}),rememberSpaceDirectory(){}}};
  async function load(name){if(cache.has(name))return cache.get(name);const exports=mocks[name];
-  const file=name==='creation'?'src/features/tabs/space-creation.js':'src/shared/'+name.slice(2);
+  const file=name==='creation'?'src/features/tabs/space-creation.js':name==='launches'?'src/features/tabs/profile-launches.js':'src/shared/'+name.slice(2);
   const m=exports?new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context}):new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context});
   cache.set(name,m);await m.link(load);return m;}
  const action=await load('./space-actions.js');await action.evaluate();const service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
- const cx={notify(){},spawn:fn=>jobs.push(()=>fn(cx)),sleep:async ms=>{clock+=ms;flush();lifecycle.namespace.reconcileSpaceStarts();}};
+ // eager: a job that waits for another one (Coordinator waiting for its space) needs both running.
+ const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},sleep:async ms=>{clock+=ms;flush();lifecycle.namespace.reconcileSpaceStarts();}};
  // Accept ON intent, then switch OFF while the queued adapter is in flight.
  // This also isolates ordinary retention of unrelated fixture spaces from the
  // swap assertions: the captured request must still finish safely at Start.
  const request=folder=>{const accepted=action.namespace.requestSpaceStart({machine, ...(folder?{folder}:{})});sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:true});return accepted;};
  const start=()=>service.namespace.startSpaceCreations({},cx);
- start();
+ if(!unmounted)start();
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0).map(fn=>fn()));flush();};
- return {request,start,drain,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+ // The tab bar's runner with the job the + menu queues when no space is open.
+ const coordinator=async()=>{
+  const launches=await load('launches');if(launches.status!=='evaluated')await launches.evaluate();
+  sharedValues.set('custom.profile-launches',[{token:'coordinator',phase:'queued',expiresAt:clock+60000,machine,space:null,originTab:null,shell:[],kind:'coordinator',name:'Coordinator',newSpace:true}]);
+  launches.namespace.startProfileLaunches({},cx);await drain();await drain();
+  return sharedValues.get('custom.profile-launches')[0];
+ };
+ return {request,start,drain,coordinator,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
   setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
@@ -114,5 +137,38 @@ for(const option of ['omitStart','closeFail','changeShell','splitShell','throwSt
 {
  const h=await harness();h.request();await h.drain();const before=h.calls.length;h.action.saveSpaceCreations(h.action.spaceCreations().map(j=>({...j,phase:'starting'})));h.start();await h.drain();assert.equal(h.calls.length,before,'Started request is never replayed');
  h.setStart(true);h.memory.setItem=()=>{throw Error('storage');};assert.equal(h.request('/new'),true,'Transport accepted; receiver reports storage failure');assert.equal(h.calls.length,before);assert.ok(h.notices.length);
+}
+// Coordinator chosen with no open space: the New space request runs, then the launch continues there.
+for(const machine of [null,'pc2'])for(const startPage of [true,false]){
+ const h=await harness({machine,empty:true,eager:true});h.setStart(startPage);
+ const job=await h.coordinator(),[space,...others]=h.world();
+ assert.equal(others.length,0);assert.deepEqual([job.phase,job.space,job.newSpace],['done',space.id,false]);
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);assert.equal(h.notices.length,0);
+ assert.equal(h.gates.length,1);assert.equal(h.gates[0].space,space.id);assert.equal(h.gates[0].machine,machine);
+ assert.equal(space.tabs.some(t=>t.name==='Start'),startPage,'The Start page preference applies as for New space');
+ assert.ok(!space.tabs.some(t=>t.name.startsWith('__custom-start-')),'The request tag never stays on a tab');
+ assert.equal(h.execs.filter(e=>e.command==='node').length,1);
+ assert.deepEqual(h.calls.at(-1),['tab.select',{id:(machine?machine+'/':'')+'coordinator'}]);
+}
+{ // A refused space request keeps its own notice and launches nothing.
+ const h=await harness({empty:true,eager:true,unmounted:true});h.setStart(true);
+ const job=await h.coordinator();
+ assert.equal(job.phase,'failed');assert.equal(h.gates.length,0);assert.equal(h.calls.length,0);
+ assert.equal(h.notices.length,1);assert.match(h.notices[0].body,/not ready/);
+}
+// A failed or missing space, or someone else's space, never receives the Coordinator.
+for(const options of [{omitStart:true},{noSpace:true,startPage:false},{noSpace:true,startPage:true},
+  ...[true,false].flatMap(startPage=>[{bystander:true,noSpace:true,startPage},{bystander:true,startPage}])]){
+ const h=await harness({empty:true,eager:true,...options});h.setStart(options.startPage??true);
+ const job=await h.coordinator();
+ assert.equal(job.phase,'failed');assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
+ assert.match(h.notices.at(-1).body,/Coordinator was not started/);
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is retried');
+ if(options.omitStart)assert.ok(h.world()[0].active,'The half-made space was selected, and still is not used');
+}
+{ // A space that takes 30s and a choice answered 35s later still launch once.
+ const h=await harness({empty:true,eager:true,slow:30000,answer:35000});h.setStart(false);
+ const job=await h.coordinator();
+ assert.equal(job.phase,'done');assert.equal(h.gates.length,1);assert.equal(h.execs.filter(e=>e.command==='node').length,1);assert.equal(h.notices.length,0);
 }
 console.log('PASS: local/remote Windows/Linux/macOS native argv wrapping, profile-before-inner sentinel, blocked/takeover timeout retention, acknowledged swap, exact targets and no replay');

@@ -4,6 +4,9 @@ import { shared, setShared, spaces, machines, exec, readTextFile, appHome, run, 
 import { pluginTransform, pluginGate, pluginGateReady } from './plugins.js';
 import { openSettings } from './settings-dialog.js';
 import * as overlays from './host.js';
+import { requestSpaceStart } from './space-actions.js';
+import { creationProgress, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
+import { spacePreferences } from './space-preferences.js';
 
 // What a role gate may hand to the launch worker: the home as startup cwd, a few
 // namespaced labels and a scoped environment (PATH, CREW_* and FM_* only, so the
@@ -59,11 +62,39 @@ function managedCommand(plan, cwd) {
   return ['crew','coordinator','launch','--home',home,'--expect',revision,'--new','--choice',choiceToken];
 }
 
+// A Coordinator request made with no open space: ask for one as New space does, then bind the
+// job to that request's own space, never to whatever else is open or selected.
+async function openJobSpace(job, cx, live) {
+  const tag = `__custom-start-${job.token}`, startPage = spacePreferences().showStartPage;
+  if (!requestSpaceStart({ machine: job.machine ?? '' }, tag)) return null; // It reported why.
+  const until = Date.now() + SPACE_CREATION_LIFETIME + 5000; // Within the job's own lifetime.
+  let id = null, finished = !startPage;
+  while (live() && Date.now() < until) {
+    if (startPage) {
+      const request = creationProgress().requests.find(r => r.token === tag);
+      if (request?.phase === 'failed') break; // A half-made space is never used.
+      id = request?.space ?? id;
+      finished ||= request?.phase === 'done';
+    } else if (!id) {
+      const opened = spaces().find(s => (s.machine ?? null) === job.machine && s.tabs.some(t => t.name === tag));
+      if (opened) {
+        id = opened.id;
+        run('tab.rename', { id: opened.tabs.find(t => t.name === tag).id, name: '' });
+      }
+    }
+    const space = finished && id && spaces().find(s => s.id === id && s.active && (s.machine ?? null) === job.machine);
+    const tab = space && space.tabs.find(t => t.active);
+    if (tab) return { space: id, originTab: tab.id };
+    await cx.sleep(100);
+  }
+  throw Error('The new space did not open, so Coordinator was not started.');
+}
+
 export function startProfileLaunches(owner, cx) {
   if (!cx?.spawn) return;
   owner.profileLaunches ??= new Set();
   const key = 'custom.profile-launches';
-  for (const job of shared(key) ?? []) {
+  for (let job of shared(key) ?? []) {
     if (job.phase !== 'queued' || job.expiresAt <= Date.now() || owner.profileLaunches.has(job.token)) continue;
     owner.profileLaunches.add(job.token);
     cx.spawn(async cx => {
@@ -83,6 +114,13 @@ export function startProfileLaunches(owner, cx) {
         state('starting');
         if (!machines().some(m => m.name === job.machine && m.layout === 'ready') || job.space && !spaces().some(s => s.id === job.space && (s.machine ?? null) === job.machine))
           throw Error('The target machine or space is no longer available.');
+        if (job.newSpace) {
+          const opened = await openJobSpace(job, cx, () => (shared(key) ?? []).some(j => j.token === job.token && j.phase === 'starting' && j.expiresAt > Date.now()));
+          if (!opened) { state('failed'); return; }
+          job = { ...job, ...opened, newSpace: false };
+          // The launch gets its full time again; opening the space used part of it.
+          setShared(key, (shared(key) ?? []).map(j => j.token === job.token ? { ...j, ...opened, newSpace: false, expiresAt: Date.now() + 60000 } : j));
+        }
         // A role-marked profile must be prepared by its plugin gate first. Any refusal ends
         // the job here: a coordinator profile is never started as an ordinary agent.
         let role = null, managed = null;

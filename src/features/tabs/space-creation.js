@@ -135,7 +135,7 @@ export function startSpaceCreations(_owner,cx) {
     if(ticket?.phase!=='queued' || ticket.until<=now)continue;
     const update=patch=>{
       saveSpaceCreations(spaceCreations().map(j=>j.token===job.token?{...j,...patch}:j));
-      progress(job.token,patch.space?{}:patch); // Native space IDs/payloads need not cross mods.
+      progress(job.token,patch); // Only the space ID and phase cross copies, for a waiting Coordinator job.
     };
     const live=()=>creationProgress().requests.some(j=>j.token===job.token && j.receiver===RECEIVER && j.phase==='starting' && j.until>Date.now());
     update({phase:'starting'}); // Synchronous one-time claim before spawn/await.

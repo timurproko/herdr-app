@@ -147,6 +147,36 @@ press('c');press('c');assert.equal(dismissed,1);assert.equal(state['custom.profi
 state['custom.profile-launches']=[];press('1');assert.equal(state['custom.profile-launches'][0].profile,'a1');
 state['custom.profile-launches']=[];find(popup(),'new-menu-coordinator').attrs.on_click[0]({},keyCx);assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
 state['custom.profile-launches']=[];crewOn=false;press('c');assert.equal(state['custom.profile-launches'].length,0);
+// With no space open, the row and C stay enabled and queue one request that needs a new space.
+const openSpaces=world,directory=mocks['./directory.js'],warm=directory.warmSpaceStartFolder;
+world=[];directory.warmSpaceStartFolder=async s=>{assert.equal(s,undefined);};cache.delete('menu');
+const emptyMenu=await load('menu');await emptyMenu.evaluate();
+const emptyPopup=()=>{const v=new emptyMenu.namespace.default();v.init({},cx);return v.render();};
+crewOn=true;let empty=emptyPopup();
+const emptyJob=()=>{const [queued,...rest]=state['custom.profile-launches'];assert.equal(rest.length,0);
+  assert.deepEqual([queued.kind,queued.newSpace,queued.space,queued.originTab,queued.machine],['coordinator',true,null,null,null]);};
+const dismissedBefore=dismissed;
+empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);assert.equal(dismissed,dismissedBefore+1);emptyJob();
+state['custom.profile-launches']=[];find(empty,'new-menu-coordinator').attrs.on_click[0]({},keyCx);emptyJob();
+empty=emptyPopup();find(empty,'new-menu-coordinator').attrs.on_click[0]({},keyCx);empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);emptyJob();
+state['custom.profile-launches']=[];crewOn=false;
+empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);assert.equal(state['custom.profile-launches'].length,0);
+assert.equal(find(emptyPopup(),'new-menu-coordinator'),undefined);
+world=openSpaces;directory.warmSpaceStartFolder=warm;
+// A pending profile launch with no space blocks the row, as it blocks the request itself.
+crewOn=true;state['custom.profile-launches']=[{token:'profile',profile:'a1',phase:'queued',expiresAt:Date.now()+60000,machine:null,space:null}];
+world=[];directory.warmSpaceStartFolder=async()=>{};
+const blockedMenu=new emptyMenu.namespace.default();blockedMenu.init({},cx);
+assert.equal(blockedMenu.canCoordinate(),false);
+const dismissedWhileBlocked=dismissed;blockedMenu.render().attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);
+assert.equal(dismissed,dismissedWhileBlocked);assert.equal(state['custom.profile-launches'].length,1);
+world=openSpaces;directory.warmSpaceStartFolder=warm;
+// C again once the new space exists, before the job is bound to it: nothing more is queued.
+crewOn=true;state['custom.profile-launches']=[{token:'opening',kind:'coordinator',newSpace:true,phase:'starting',expiresAt:Date.now()+60000,machine:'pc2',space:null,originTab:null}];
+const onNewSpace=popup();onNewSpace.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);find(onNewSpace,'new-menu-coordinator').attrs.on_click[0]({},keyCx);
+const startView=view.render();startView.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);find(startView,'space-start-coordinator').attrs.on_click[0]();
+assert.deepEqual(state['custom.profile-launches'].map(j=>j.token),['opening']);
+state['custom.profile-launches']=[];crewOn=false;
 items.pop(); tree = view.render();
 const before = calls.length, queued = state['custom.profile-launches'].length;
 world[0].active = false;
