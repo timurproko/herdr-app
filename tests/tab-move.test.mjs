@@ -42,6 +42,19 @@ function fixture(appVersion = '0.1.15') {
   return {state, request, rpc, run: r => operate(r ?? request, rpc, {now, appVersion: () => appVersion})};
 }
 let assertions = 0;
+// Herdr 0.1.21 layout keys must not make a move refuse the tab or drop them.
+{
+  const f = fixture('0.1.21');
+  Object.assign(f.state.doc.spaces[0].tabs[0].root, {
+    corners: {radii: [8, 8, 0, 0], outside: 'background'}, link_handlers: ['custom-links'],
+    options: {compact: {kind: 'switch', label: 'Compact labels', default: false}},
+  });
+  f.request.fingerprint = contract.fingerprint(f.state.doc.spaces[0].tabs[0]);
+  const before = clone(f.state.doc.spaces[0].tabs[0]);
+  assert.equal((await f.run()).status, 'moved', '0.1.21 layout keys');
+  assert.deepEqual(f.state.doc.spaces.find(s => s.id === 's2').tabs.find(t => t.id === 'tb1'), before);
+  assertions += 2;
+}
 // Reviewed and unknown newer releases use the same capability contract, not an
 // allowlist. Inspection stays read-only and typography/payloads remain unchanged.
 for (const app of ['0.1.15', '0.1.16', '0.1.17', '1.0.0']) for (const core of ['0.1.19', '0.1.21', '0.1.22', '0.1.23', '1.0.0']) {
