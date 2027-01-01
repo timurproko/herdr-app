@@ -94,7 +94,7 @@ try {
   assert.equal(reviewed17.checks.palette.sourceMatch,true);
   const selected=reviewed17.checks.palette.originals.find(o=>o.match);assert.equal(selected.file,palette17.file);assert.equal(selected.main,'src/integration/native-patches/palette/main-0.1.17.js');
   assert.match(reviewed17.evidence[selected.customDiff],/main-0.1.17.js/);
-  assert.equal(reviewed17.checks.palette.originals.find(o=>o.file.endsWith('/original-0.1.17-windows.js')).match,false);
+  assert.equal(reviewed17.checks.palette.originals.find(o=>o.file.endsWith('/original-0.1.17-windows.js')).match,true,'the CRLF installed form of the same 0.1.17 source matches the Windows original');
   assert.equal(JSON.parse(reviewed17.evidence['palette-provenance.json']).data.installedVerification.release,'v0.1.18');
   assert.equal(JSON.parse(reviewed17.evidence['palette-provenance.json']).data.previousInstalledVerifications[0].release,'v0.1.17');
   assert.equal(reviewed17.checks.feedback.provenance.data.installedVerification.release,'v0.1.17');
