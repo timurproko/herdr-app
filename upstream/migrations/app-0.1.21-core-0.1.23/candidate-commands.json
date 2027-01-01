@@ -1,0 +1,550 @@
+{
+  "space.new": [
+    {
+      "name": "name",
+      "required": false
+    },
+    {
+      "name": "folder",
+      "required": false
+    },
+    {
+      "name": "tab",
+      "required": false
+    },
+    {
+      "name": "argv",
+      "required": false
+    },
+    {
+      "name": "task",
+      "required": false
+    },
+    {
+      "name": "machine",
+      "required": false
+    },
+    {
+      "name": "focus",
+      "required": false
+    }
+  ],
+  "space.close": [
+    {
+      "name": "id",
+      "required": false
+    },
+    {
+      "name": "confirmed",
+      "required": false
+    }
+  ],
+  "space.rename": [
+    {
+      "name": "id",
+      "required": false
+    },
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "space.move": [
+    {
+      "name": "id",
+      "required": true
+    },
+    {
+      "name": "index",
+      "required": true
+    }
+  ],
+  "tab.new": [
+    {
+      "name": "name",
+      "required": false
+    },
+    {
+      "name": "space",
+      "required": false
+    },
+    {
+      "name": "folder",
+      "required": false
+    },
+    {
+      "name": "argv",
+      "required": false
+    },
+    {
+      "name": "task",
+      "required": false
+    },
+    {
+      "name": "mod",
+      "required": false
+    },
+    {
+      "name": "props",
+      "required": false
+    },
+    {
+      "name": "focus",
+      "required": false
+    }
+  ],
+  "tab.close": [
+    {
+      "name": "id",
+      "required": false
+    },
+    {
+      "name": "confirmed",
+      "required": false
+    }
+  ],
+  "tab.rename": [
+    {
+      "name": "id",
+      "required": false
+    },
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "tab.move": [
+    {
+      "name": "id",
+      "required": false
+    },
+    {
+      "name": "index",
+      "required": false
+    },
+    {
+      "name": "by",
+      "required": false
+    }
+  ],
+  "pane.split": [
+    {
+      "name": "direction",
+      "required": true
+    },
+    {
+      "name": "pane",
+      "required": false
+    },
+    {
+      "name": "argv",
+      "required": false
+    },
+    {
+      "name": "mod",
+      "required": false
+    },
+    {
+      "name": "props",
+      "required": false
+    }
+  ],
+  "pane.close": [
+    {
+      "name": "pane",
+      "required": false
+    }
+  ],
+  "terminal.open": [
+    {
+      "name": "argv",
+      "required": false
+    },
+    {
+      "name": "folder",
+      "required": false
+    },
+    {
+      "name": "place",
+      "required": false
+    },
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "terminal.keep": [
+    {
+      "name": "terminal",
+      "required": true
+    },
+    {
+      "name": "place",
+      "required": false
+    }
+  ],
+  "terminal.park": [
+    {
+      "name": "terminal",
+      "required": true
+    }
+  ],
+  "terminal.right_click": [
+    {
+      "name": "to",
+      "required": true
+    },
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "terminal.pin": [
+    {
+      "name": "terminal",
+      "required": true
+    },
+    {
+      "name": "pinned",
+      "required": true
+    }
+  ],
+  "terminal.kill": [
+    {
+      "name": "terminal",
+      "required": true
+    }
+  ],
+  "space.select": [
+    {
+      "name": "index",
+      "required": false
+    },
+    {
+      "name": "id",
+      "required": false
+    }
+  ],
+  "space.next": [],
+  "space.prev": [],
+  "tab.select": [
+    {
+      "name": "index",
+      "required": false
+    },
+    {
+      "name": "id",
+      "required": false
+    }
+  ],
+  "tab.settle": [
+    {
+      "name": "id",
+      "required": false
+    }
+  ],
+  "tab.unsettle": [
+    {
+      "name": "id",
+      "required": false
+    }
+  ],
+  "tab.next": [],
+  "tab.prev": [],
+  "pane.zoom": [
+    {
+      "name": "pane",
+      "required": false
+    }
+  ],
+  "pane.rename": [
+    {
+      "name": "pane",
+      "required": false
+    },
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "pane.focus": [
+    {
+      "name": "pane",
+      "required": false
+    },
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "pane.go": [
+    {
+      "name": "direction",
+      "required": true
+    }
+  ],
+  "pane.resize": [
+    {
+      "name": "direction",
+      "required": true
+    },
+    {
+      "name": "pane",
+      "required": false
+    },
+    {
+      "name": "px",
+      "required": false
+    }
+  ],
+  "pane.swap": [
+    {
+      "name": "direction",
+      "required": false
+    },
+    {
+      "name": "pane",
+      "required": false
+    },
+    {
+      "name": "target",
+      "required": false
+    }
+  ],
+  "terminal.peek": [
+    {
+      "name": "terminal",
+      "required": true
+    }
+  ],
+  "terminal.show": [
+    {
+      "name": "terminal",
+      "required": false
+    },
+    {
+      "name": "pane",
+      "required": false
+    }
+  ],
+  "terminal.select_all": [
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "terminal.select": [
+    {
+      "name": "terminal",
+      "required": false
+    },
+    {
+      "name": "at",
+      "required": false
+    },
+    {
+      "name": "to",
+      "required": false
+    },
+    {
+      "name": "mode",
+      "required": false
+    }
+  ],
+  "terminal.adjust_selection": [
+    {
+      "name": "terminal",
+      "required": false
+    },
+    {
+      "name": "direction",
+      "required": true
+    }
+  ],
+  "terminal.clear_selection": [
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "terminal.copy": [],
+  "terminal.scroll": [
+    {
+      "name": "lines",
+      "required": false
+    },
+    {
+      "name": "pages",
+      "required": false
+    },
+    {
+      "name": "to",
+      "required": false
+    },
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "terminal.send_key": [
+    {
+      "name": "keys",
+      "required": true
+    },
+    {
+      "name": "terminal",
+      "required": false
+    }
+  ],
+  "terminal.paste": [],
+  "terminal.paste_image": [],
+  "terminal.search": [],
+  "agent.focus": [
+    {
+      "name": "terminal",
+      "required": true
+    }
+  ],
+  "agent.next": [],
+  "agent.prev": [],
+  "agent.select": [
+    {
+      "name": "index",
+      "required": true
+    }
+  ],
+  "layout.switch": [
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "layout.clone": [
+    {
+      "name": "name",
+      "required": true
+    },
+    {
+      "name": "as",
+      "required": false
+    }
+  ],
+  "mod.clone": [
+    {
+      "name": "name",
+      "required": true
+    },
+    {
+      "name": "as",
+      "required": false
+    }
+  ],
+  "layout.set": [
+    {
+      "name": "layout",
+      "required": true
+    }
+  ],
+  "layout.toggle": [
+    {
+      "name": "id",
+      "required": true
+    }
+  ],
+  "layout.show": [
+    {
+      "name": "id",
+      "required": true
+    }
+  ],
+  "layout.hide": [
+    {
+      "name": "id",
+      "required": true
+    }
+  ],
+  "layout.resize": [
+    {
+      "name": "id",
+      "required": true
+    },
+    {
+      "name": "px",
+      "required": false
+    },
+    {
+      "name": "weight",
+      "required": false
+    }
+  ],
+  "layout.select": [
+    {
+      "name": "stack",
+      "required": true
+    },
+    {
+      "name": "child",
+      "required": true
+    }
+  ],
+  "layout.reset": [
+    {
+      "name": "name",
+      "required": false
+    }
+  ],
+  "mod.open": [
+    {
+      "name": "name",
+      "required": true
+    }
+  ],
+  "overlay.close": [
+    {
+      "name": "id",
+      "required": false
+    }
+  ],
+  "app.help": [],
+  "app.welcome": [],
+  "app.whats_new": [],
+  "app.feedback": [
+    {
+      "name": "message",
+      "required": false
+    },
+    {
+      "name": "from",
+      "required": false
+    }
+  ],
+  "app.palette": [],
+  "app.settings": [
+    {
+      "name": "section",
+      "required": false
+    }
+  ],
+  "app.check_updates": [],
+  "app.download_update": [],
+  "app.update_core": [],
+  "app.reset": [],
+  "app.theme": [
+    {
+      "name": "name",
+      "required": true
+    }
+  ],
+  "app.zoom_in": [],
+  "app.zoom_out": [],
+  "app.zoom_reset": [],
+  "app.update": [],
+  "app.restart": [],
+  "app.quit": [],
+  "app.hide": [],
+  "app.hide_others": [],
+  "app.show_all": [],
+  "window.close": [],
+  "window.minimize": [],
+  "window.maximize": []
+}

@@ -1,0 +1,498 @@
+{
+  "schema": "herdr-compatibility-facts-v1",
+  "host": {
+    "contract": {
+      "api": [
+        "agents",
+        "appHome",
+        "checking",
+        "closeOverlay",
+        "commands",
+        "exec",
+        "feedbackAttachImages",
+        "feedbackClearImages",
+        "feedbackPasteImage",
+        "feedbackPickImages",
+        "feedbackPreview",
+        "focused",
+        "fonts",
+        "hc",
+        "home",
+        "keys",
+        "knownAgents",
+        "layout",
+        "layouts",
+        "machines",
+        "nextCommand",
+        "notify",
+        "openOverlay",
+        "panes",
+        "playSound",
+        "props",
+        "readTextFile",
+        "run",
+        "sendFeedback",
+        "setAgentOrder",
+        "setShared",
+        "settings",
+        "shared",
+        "spaces",
+        "telemetry",
+        "terminals",
+        "theme",
+        "themes",
+        "updates",
+        "watchFolder",
+        "window",
+        "writeTextFile"
+      ],
+      "minimumVersion": "0.1.13",
+      "reviewedVersions": [
+        "0.1.13",
+        "0.1.14",
+        "0.1.15",
+        "0.1.16"
+      ]
+    },
+    "profiles": [
+      "0.1.13",
+      "0.1.14",
+      "0.1.15",
+      "0.1.16"
+    ],
+    "versions": {
+      "0.1.16": {
+        "api": {
+          "agents": [
+            "agents"
+          ],
+          "appHome": [
+            "appHome"
+          ],
+          "checking": [
+            "checking"
+          ],
+          "closeOverlay": [
+            "closeOverlay"
+          ],
+          "commands": [
+            "commands"
+          ],
+          "exec": [
+            "exec"
+          ],
+          "feedbackAttachImages": [
+            "feedbackAttachImages"
+          ],
+          "feedbackClearImages": [
+            "feedbackClearImages"
+          ],
+          "feedbackPasteImage": [
+            "feedbackPasteImage"
+          ],
+          "feedbackPickImages": [
+            "feedbackPickImages"
+          ],
+          "feedbackPreview": [
+            "feedbackPreview"
+          ],
+          "focused": [
+            "focused"
+          ],
+          "fonts": [
+            "fonts"
+          ],
+          "hc": [
+            "hc"
+          ],
+          "home": [
+            "home"
+          ],
+          "keys": [
+            "keys"
+          ],
+          "knownAgents": [
+            "knownAgents"
+          ],
+          "layout": [
+            "layout"
+          ],
+          "layouts": [
+            "layouts"
+          ],
+          "machines": [
+            "machines"
+          ],
+          "nextCommand": [
+            "nextCommand"
+          ],
+          "notify": [
+            "notify"
+          ],
+          "openOverlay": [
+            "openOverlay"
+          ],
+          "panes": [
+            "panes"
+          ],
+          "playSound": [
+            "playSound"
+          ],
+          "props": [
+            "props"
+          ],
+          "readTextFile": [
+            "readTextFile"
+          ],
+          "run": [
+            "run"
+          ],
+          "sendFeedback": [
+            "sendFeedback"
+          ],
+          "setAgentOrder": [
+            "setAgentOrder"
+          ],
+          "setShared": [
+            "setShared"
+          ],
+          "settings": [
+            "settings"
+          ],
+          "shared": [
+            "shared"
+          ],
+          "spaces": [
+            "spaces"
+          ],
+          "telemetry": [
+            "telemetry"
+          ],
+          "terminals": [
+            "terminals"
+          ],
+          "theme": [
+            "theme"
+          ],
+          "themes": [
+            "themes"
+          ],
+          "updates": [
+            "updates"
+          ],
+          "watchFolder": [
+            "watchFolder"
+          ],
+          "window": [
+            "window"
+          ],
+          "writeTextFile": [
+            "writeTextFile"
+          ]
+        },
+        "commands": {
+          "agent.focus": "agent.focus",
+          "agent.next": "agent.next",
+          "agent.prev": "agent.prev",
+          "app.check_updates": "app.check_updates",
+          "app.feedback": "app.feedback",
+          "app.help": "app.help",
+          "app.hide": "app.hide",
+          "app.hide_others": "app.hide_others",
+          "app.palette": "app.palette",
+          "app.quit": "app.quit",
+          "app.reset": "app.reset",
+          "app.settings": "app.settings",
+          "app.show_all": "app.show_all",
+          "app.theme": "app.theme",
+          "app.update": "app.update",
+          "app.update_core": "app.update_core",
+          "app.welcome": "app.welcome",
+          "app.whats_new": "app.whats_new",
+          "app.zoom_in": "app.zoom_in",
+          "app.zoom_out": "app.zoom_out",
+          "app.zoom_reset": "app.zoom_reset",
+          "layout.clone": "layout.clone",
+          "layout.hide": "layout.hide",
+          "layout.reset": "layout.reset",
+          "layout.resize": "layout.resize",
+          "layout.select": "layout.select",
+          "layout.set": "layout.set",
+          "layout.show": "layout.show",
+          "layout.switch": "layout.switch",
+          "layout.toggle": "layout.toggle",
+          "mod.clone": "mod.clone",
+          "mod.open": "mod.open",
+          "overlay.close": "overlay.close",
+          "pane.close": "pane.close",
+          "pane.focus": "pane.focus",
+          "pane.go": "pane.go",
+          "pane.split": "pane.split",
+          "pane.swap": "pane.swap",
+          "pane.zoom": "pane.zoom",
+          "space.close": "space.close",
+          "space.move": "space.move",
+          "space.new": "space.new",
+          "space.next": "space.next",
+          "space.prev": "space.prev",
+          "space.rename": "space.rename",
+          "space.select": "space.select",
+          "tab.close": "tab.close",
+          "tab.move": "tab.move",
+          "tab.new": "tab.new",
+          "tab.next": "tab.next",
+          "tab.prev": "tab.prev",
+          "tab.rename": "tab.rename",
+          "tab.select": "tab.select",
+          "tab.settle": "tab.settle",
+          "tab.unsettle": "tab.unsettle",
+          "terminal.copy": "terminal.copy",
+          "terminal.keep": "terminal.keep",
+          "terminal.kill": "terminal.kill",
+          "terminal.open": "terminal.open",
+          "terminal.park": "terminal.park",
+          "terminal.paste": "terminal.paste",
+          "terminal.peek": "terminal.peek",
+          "terminal.pin": "terminal.pin",
+          "terminal.right_click": "terminal.right_click",
+          "terminal.show": "terminal.show",
+          "window.close": "window.close",
+          "window.maximize": "window.maximize",
+          "window.minimize": "window.minimize"
+        },
+        "versionStatus": {
+          "supported": true,
+          "minimum": "0.1.13",
+          "lastReviewed": "0.1.16",
+          "reason": null,
+          "advisory": null
+        },
+        "reviewed": true
+      },
+      "0.1.21": {
+        "api": {
+          "agents": [
+            "agents"
+          ],
+          "appHome": [
+            "appHome"
+          ],
+          "checking": [
+            "checking"
+          ],
+          "closeOverlay": [
+            "closeOverlay"
+          ],
+          "commands": [
+            "commands"
+          ],
+          "exec": [
+            "exec"
+          ],
+          "feedbackAttachImages": [
+            "feedbackAttachImages"
+          ],
+          "feedbackClearImages": [
+            "feedbackClearImages"
+          ],
+          "feedbackPasteImage": [
+            "feedbackPasteImage"
+          ],
+          "feedbackPickImages": [
+            "feedbackPickImages"
+          ],
+          "feedbackPreview": [
+            "feedbackPreview"
+          ],
+          "focused": [
+            "focused"
+          ],
+          "fonts": [
+            "fonts"
+          ],
+          "hc": [
+            "hc"
+          ],
+          "home": [
+            "home"
+          ],
+          "keys": [
+            "keys"
+          ],
+          "knownAgents": [
+            "knownAgents"
+          ],
+          "layout": [
+            "layout"
+          ],
+          "layouts": [
+            "layouts"
+          ],
+          "machines": [
+            "machines"
+          ],
+          "nextCommand": [
+            "nextCommand"
+          ],
+          "notify": [
+            "notify"
+          ],
+          "openOverlay": [
+            "openOverlay"
+          ],
+          "panes": [
+            "panes"
+          ],
+          "playSound": [
+            "playSound"
+          ],
+          "props": [
+            "props"
+          ],
+          "readTextFile": [
+            "readTextFile"
+          ],
+          "run": [
+            "run"
+          ],
+          "sendFeedback": [
+            "sendFeedback"
+          ],
+          "setAgentOrder": [
+            "setAgentOrder"
+          ],
+          "setShared": [
+            "setShared"
+          ],
+          "settings": [
+            "settings"
+          ],
+          "shared": [
+            "shared"
+          ],
+          "spaces": [
+            "spaces"
+          ],
+          "telemetry": [
+            "telemetry"
+          ],
+          "terminals": [
+            "terminals"
+          ],
+          "theme": [
+            "theme"
+          ],
+          "themes": [
+            "themes"
+          ],
+          "updates": [
+            "updates"
+          ],
+          "watchFolder": [
+            "watchFolder"
+          ],
+          "window": [
+            "window"
+          ],
+          "writeTextFile": [
+            "writeTextFile"
+          ]
+        },
+        "commands": {
+          "agent.focus": "agent.focus",
+          "agent.next": "agent.next",
+          "agent.prev": "agent.prev",
+          "app.check_updates": "app.check_updates",
+          "app.feedback": "app.feedback",
+          "app.help": "app.help",
+          "app.hide": "app.hide",
+          "app.hide_others": "app.hide_others",
+          "app.palette": "app.palette",
+          "app.quit": "app.quit",
+          "app.reset": "app.reset",
+          "app.settings": "app.settings",
+          "app.show_all": "app.show_all",
+          "app.theme": "app.theme",
+          "app.update": "app.update",
+          "app.update_core": "app.update_core",
+          "app.welcome": "app.welcome",
+          "app.whats_new": "app.whats_new",
+          "app.zoom_in": "app.zoom_in",
+          "app.zoom_out": "app.zoom_out",
+          "app.zoom_reset": "app.zoom_reset",
+          "layout.clone": "layout.clone",
+          "layout.hide": "layout.hide",
+          "layout.reset": "layout.reset",
+          "layout.resize": "layout.resize",
+          "layout.select": "layout.select",
+          "layout.set": "layout.set",
+          "layout.show": "layout.show",
+          "layout.switch": "layout.switch",
+          "layout.toggle": "layout.toggle",
+          "mod.clone": "mod.clone",
+          "mod.open": "mod.open",
+          "overlay.close": "overlay.close",
+          "pane.close": "pane.close",
+          "pane.focus": "pane.focus",
+          "pane.go": "pane.go",
+          "pane.split": "pane.split",
+          "pane.swap": "pane.swap",
+          "pane.zoom": "pane.zoom",
+          "space.close": "space.close",
+          "space.move": "space.move",
+          "space.new": "space.new",
+          "space.next": "space.next",
+          "space.prev": "space.prev",
+          "space.rename": "space.rename",
+          "space.select": "space.select",
+          "tab.close": "tab.close",
+          "tab.move": "tab.move",
+          "tab.new": "tab.new",
+          "tab.next": "tab.next",
+          "tab.prev": "tab.prev",
+          "tab.rename": "tab.rename",
+          "tab.select": "tab.select",
+          "tab.settle": "tab.settle",
+          "tab.unsettle": "tab.unsettle",
+          "terminal.copy": "terminal.copy",
+          "terminal.keep": "terminal.keep",
+          "terminal.kill": "terminal.kill",
+          "terminal.open": "terminal.open",
+          "terminal.park": "terminal.park",
+          "terminal.paste": "terminal.paste",
+          "terminal.peek": "terminal.peek",
+          "terminal.pin": "terminal.pin",
+          "terminal.right_click": "terminal.right_click",
+          "terminal.show": "terminal.show",
+          "window.close": "window.close",
+          "window.maximize": "window.maximize",
+          "window.minimize": "window.minimize"
+        },
+        "versionStatus": {
+          "supported": true,
+          "minimum": "0.1.13",
+          "lastReviewed": "0.1.16",
+          "reason": null,
+          "advisory": "Herdr 0.1.21 is newer than last reviewed 0.1.16; required capabilities checked, native patches reviewed separately."
+        },
+        "reviewed": false
+      }
+    }
+  },
+  "documents": {
+    "app": [
+      "0.1.15",
+      "0.1.16"
+    ],
+    "core": [
+      "0.1.19",
+      "0.1.21",
+      "0.1.22"
+    ],
+    "generation": 1
+  },
+  "sources": {
+    "src/integration/herdr/compatibility.js": "13355af39bd22e5776454cc275689091f75f2f45eca23f84742acb3b22e5af4a",
+    "src/integration/herdr/documents/tab-move-v1.cjs": "04efd89b8c98f2e899d28a4b7216eff8ad3336391d05ded1225b4f0e098f8978"
+  }
+}

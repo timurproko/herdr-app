@@ -11,7 +11,7 @@ const {output}=build();
 const source='src/integration/native-patches/feedback';
 const provenance=JSON.parse(fs.readFileSync(`${source}/provenance.json`));
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
-assert.deepEqual(provenance.releases.map(r=>r.tag),['v0.1.16','v0.1.17']);
+assert.deepEqual(provenance.releases.map(r=>r.tag),['v0.1.16','v0.1.17','v0.1.21']);
 assert.equal(provenance.originals[0].sha256,'29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b');
 assert.equal(provenance.originals[1].sha256,'cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659');
 const fixture=fs.mkdtempSync(path.resolve('.artifacts/feedback-stock-'));

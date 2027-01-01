@@ -1,0 +1,381 @@
+node --run test:ci
+{
+  "platform": "linux",
+  "included": [
+    {
+      "file": "scripts/claude-refresh.test.mjs",
+      "source": "tests/regression/claude-refresh.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/core-control.test.mjs",
+      "source": "tests/regression/core-control.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/dialog-scroll.test.mjs",
+      "source": "tests/regression/dialog-scroll.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/directory-loader.test.mjs",
+      "source": "tests/regression/directory-loader.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/feedback-draft.test.mjs",
+      "source": "tests/regression/feedback-draft.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/feedback.test.mjs",
+      "source": "tests/regression/feedback.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/file-icons.test.mjs",
+      "source": "tests/regression/file-icons.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/files-location.test.mjs",
+      "source": "tests/regression/files-location.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/frame-palette.test.mjs",
+      "source": "tests/regression/frame-palette.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/frame-registry.test.mjs",
+      "source": "tests/regression/frame-registry.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/machine-add.test.mjs",
+      "source": "tests/regression/machine-add.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/modal-layout.test.mjs",
+      "source": "tests/regression/modal-layout.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/palette-ui.test.mjs",
+      "source": "tests/regression/palette-ui.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/palette.test.mjs",
+      "source": "tests/regression/palette.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/pane-folder.test.mjs",
+      "source": "tests/regression/pane-folder.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/permission-launcher.test.mjs",
+      "source": "tests/regression/permission-launcher.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/permissions.test.mjs",
+      "source": "tests/regression/permissions.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/picker-labels.test.mjs",
+      "source": "tests/regression/picker-labels.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/preferences.test.mjs",
+      "source": "tests/regression/preferences.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/preview-font.test.mjs",
+      "source": "tests/regression/preview-font.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/previews.test.mjs",
+      "source": "tests/regression/previews.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/profile-cache.test.mjs",
+      "source": "tests/regression/profile-cache.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/profile-launch.test.mjs",
+      "source": "tests/regression/profile-launch.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/profiles.test.mjs",
+      "source": "tests/regression/profiles.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/pulls.test.mjs",
+      "source": "tests/regression/pulls.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/readline-paste.test.mjs",
+      "source": "tests/regression/readline-paste.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/rename-keys.test.mjs",
+      "source": "tests/regression/rename-keys.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/shells.test.mjs",
+      "source": "tests/regression/shells.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/sidebar-scroll.test.mjs",
+      "source": "tests/regression/sidebar-scroll.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/sidebar-usage.test.mjs",
+      "source": "tests/regression/sidebar-usage.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/space-colors.test.mjs",
+      "source": "tests/regression/space-colors.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/space-rename.test.mjs",
+      "source": "tests/regression/space-rename.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/spaces-branch.test.mjs",
+      "source": "tests/regression/spaces-branch.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/startup-frames.test.mjs",
+      "source": "tests/regression/startup-frames.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/terminal-drag.test.mjs",
+      "source": "tests/regression/terminal-drag.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/terminal-input.test.mjs",
+      "source": "tests/regression/terminal-input.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/terminal-spacing.test.mjs",
+      "source": "tests/regression/terminal-spacing.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/terminals.test.mjs",
+      "source": "tests/regression/terminals.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/usage-accounts.test.mjs",
+      "source": "tests/regression/usage-accounts.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/usage-summary.test.mjs",
+      "source": "tests/regression/usage-summary.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/usage-tokens.test.mjs",
+      "source": "tests/regression/usage-tokens.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/usage.test.mjs",
+      "source": "tests/regression/usage.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/workspace-labels.test.mjs",
+      "source": "tests/regression/workspace-labels.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "scripts/workspace-status.test.mjs",
+      "source": "tests/regression/workspace-status.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "mods/custom-new-menu/shell-switch.test.mjs",
+      "source": "tests/features/new-menu/shell-switch.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "mods/custom-new-menu/panel-switch.test.mjs",
+      "source": "tests/features/new-menu/panel-switch.test.mjs",
+      "packaged": true
+    },
+    {
+      "file": "tests/a1-client.test.mjs",
+      "source": "tests/a1-client.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/a1-startup-color.test.mjs",
+      "source": "tests/a1-startup-color.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/accessibility-roles.test.mjs",
+      "source": "tests/accessibility-roles.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/agent-context.test.mjs",
+      "source": "tests/agent-context.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/agent-rename.test.mjs",
+      "source": "tests/agent-rename.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/agents-dot-column.test.mjs",
+      "source": "tests/agents-dot-column.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/agents-grouping.test.mjs",
+      "source": "tests/agents-grouping.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/architecture.test.mjs",
+      "source": "tests/architecture.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/choice-menu.test.mjs",
+      "source": "tests/choice-menu.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/ci-message.test.mjs",
+      "source": "tests/ci-message.test.mjs",
+      "packaged": false
+    },
+    {
+      "file": "tests/ci-tool-preflight.test.mjs",
+      "source": "tests/ci-tool-prefl
+[Full bounded output in Actions artifact]
+-warnings ...` to show where the warning was created)
+(node:9886) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9893) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9900) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9907) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9915) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9922) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9929) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9936) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9943) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9957) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9964) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:9971) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10076) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10111) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10125) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10174) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10691) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10698) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11260) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11267) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11869) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13774) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13877) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13891) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13898) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:13910) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14233) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14240) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14247) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14254) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14261) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14268) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14275) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14282) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14289) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14296) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14303) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14317) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14324) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14331) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14338) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14345) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14352) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14359) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14373) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:14647) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

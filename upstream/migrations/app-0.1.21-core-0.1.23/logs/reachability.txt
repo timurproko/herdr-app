@@ -1,0 +1,1 @@
+Both feeds, immutable tags/trees, SDK, command source, all patched surfaces and Core schema reachable and hash-verified. No writes performed.

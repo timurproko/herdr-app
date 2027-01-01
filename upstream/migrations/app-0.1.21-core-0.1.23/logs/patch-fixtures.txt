@@ -1,0 +1,3 @@
+node --experimental-vm-modules tests/frame-upgrade.test.mjs
+PASS frame upgrade: skipped unknown binaries/stock preserve all bytes, retained old patch, supported repair, conflict/corrupt/concurrent refusals
+

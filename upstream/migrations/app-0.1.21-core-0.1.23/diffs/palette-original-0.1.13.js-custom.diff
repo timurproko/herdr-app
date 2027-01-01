@@ -1,0 +1,182 @@
+--- src/integration/native-patches/palette/original-0.1.13.js
++++ src/integration/native-patches/palette/main.js
+@@ -6,8 +6,12 @@
+ // The app's own mod: rewritten from the binary on every start.
+ 
+ import { View, div, svg } from "gpui-kit";
+-import { v_flex, h_flex, InputState, Input } from "gpui-base";
+-import { commands, layouts, keys, run, theme, props, closeOverlay, openOverlay, shared, window as win } from "herdr";
++import { v_flex, h_flex, InputState, Input, v_virtual_list, VirtualListScrollHandle, Scrollbar } from "gpui-base";
++import { commands, layouts, keys, run, theme, props, closeOverlay, openOverlay, shared, window as win } from "./host.js";
++import { searchHeader, hotkey, menuHeading, dialogSurface, emptyState, dialogScrollFrame, dialogScrollbar, dialogScrollRow } from "./custom-ui.js";
++import { isCustom, liveTheme, ensureNativeSelection } from "./custom-look.js";
++import { paletteCommand } from "./custom-routing.js";
++import { bottomFade } from "./custom-scroll-fade.js";
+ 
+ // The list keeps one height while you move: rows and group titles have fixed
+ // heights, and the window shows as many as fit in LIST_H.
+@@ -83,6 +87,7 @@ function entries() {
+   const list = NAMED.filter(([n]) => known.has(n))
+     .filter(([n]) => !(mac && n.startsWith("window.")))
+     .map(([name, args, group, title, words]) => ({ name, args, group, title, words }));
++  if (isCustom()) list.push({ name: "mod.open", args: { name: "custom-usage" }, group: "App", title: "Usage", words: "quota limits account credits remaining" });
+   for (const l of layouts()) {
+     const t = { main: "Herdr", terminals: "Terminals", win98: "Herdr 98" }[l] ?? l.charAt(0).toUpperCase() + l.slice(1);
+     list.push({ name: "layout.switch", args: { name: l }, group: "Layout", title: `Layout: ${t}`, words: `look ${l}` });
+@@ -128,11 +133,45 @@ function fuzzy(q, text) {
+   return { score: score - text.length * 0.02, hits };
+ }
+ 
++// Pure list geometry shared by rendering and regression tests. Headings never
++// count as command results, including the fixed filtered-results heading.
++export function paletteItems(rows, searching) {
++  const items = [];
++  if (searching && rows.length) items.push({ id: 'head:results', head: `${rows.length} item${rows.length === 1 ? '' : 's'}`, gap: 0 });
++  rows.forEach((r, i) => {
++    if (!searching && (i === 0 || r.head !== rows[i - 1].head)) items.push({ id: `head:${r.head}`, head: r.head, gap: items.length ? 8 : 0 });
++    items.push({ id: r.e.id, e: r.e, hits: r.hits, index: i });
++  });
++  return items;
++}
++export function paletteHeading(items, first = 0) {
++  for (let i = Math.min(Math.max(0, first), items.length - 1); i >= 0; i--) if (items[i].head) return items[i].head;
++  return null;
++}
++
+ export default class Palette extends View {
+   init(_props, cx) {
++    ensureNativeSelection(cx);
+     this.query = "";
+-    this.input = InputState.new({ placeholder: "Type a command…" });
+-    this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; cx.notify(); });
++    this.pinnedHead = null;
++    this.pendingHead = null;
++    this.moreBelow = true;
++    this.pendingMore = null;
++    // Native layout supplies the visible range, but cannot notify from layout.
++    // This owner-bound sync invalidates only on heading/fade changes, including native
++    // scrollbar drags; it never drives scrolling or polls machines/files.
++    if (isCustom()) this.headingSync = cx.timer.every(32, cx => {
++      if (!isCustom() || this.pendingHead === null) return;
++      const more = this.pendingMore ?? this.moreBelow;
++      if (this.pendingHead === this.pinnedHead && more === this.moreBelow) return;
++      this.pinnedHead = this.pendingHead; this.moreBelow = more; cx.notify();
++    });
++    this.listScroll = VirtualListScrollHandle.new();
++    this.inputFocused = true;
++    this.input = InputState.new({ placeholder: isCustom() ? "Search for a command…" : "Type a command…" });
++    this.input.on("focus", (_e, cx) => { this.inputFocused = true; ensureNativeSelection(cx); cx.notify(); });
++    this.input.on("blur", (_e, cx) => { this.inputFocused = false; cx.notify(); });
++    this.input.on("change", (_e, cx) => { this.query = this.input.value(); this.at = 0; this.visibleRange = null; this.pinnedHead = null; this.pendingHead = null; this.moreBelow = true; this.pendingMore = null; this.listScroll.scroll_to_item(0); cx.notify(); });
+     this.input.on("submit", () => this.go(this.rows()[this.at]?.e));
+     this.input.focus();
+     cx.timer.after(600, () => this.input.focus());
+@@ -144,6 +183,7 @@ export default class Palette extends View {
+   }
+ 
+   close() {
++    this.headingSync?.cancel();
+     closeOverlay(props().overlay);
+   }
+ 
+@@ -158,7 +198,8 @@ export default class Palette extends View {
+         command: { name: "mod.clone", args: {} },
+       } });
+     } else {
+-      run(e.name, e.name === "layout.clone" ? { name: shared("layout") ?? "main" } : e.args);
++      const target = paletteCommand(e, isCustom());
++      run(target.name, e.name === "layout.clone" ? { name: shared("layout") ?? "main" } : target.args);
+     }
+   }
+ 
+@@ -202,7 +243,71 @@ export default class Palette extends View {
+     return h_flex().children(parts.map(([s, h]) => div().text_color(h ? t.accent : on ? t.foreground : t.muted).when(h, (d) => d.font_semibold()).child(s.replace(/ /g, "\u00a0"))));
+   }
+ 
++  renderSkin() {
++    const t = liveTheme(), rows = this.rows(), bound = keys();
++    this.at = Math.min(this.at, Math.max(0, rows.length - 1));
++    const searching = Boolean(this.query.trim());
++    const items = paletteItems(rows, searching);
++    const sizes = items.map(r => r.head ? HEAD_H + r.gap : ROW_H);
++    const total = sizes.reduce((sum, height) => sum + height, 0);
++    const overflow = total - (this.listHeight ?? 343) > 1;
++    const heading = searching ? items[0]?.head : this.pinnedHead ?? paletteHeading(items);
++    const key = k => h_flex().gap(3).children(keyParts(hotkey(k)).map(p => div().px(5).rounded(4).border_1().border_color(t.border).bg(t.raised).text_size(11).text_color(t.dim).child(p)));
++    return dialogSurface(t, v_flex(), { nativeFrame: true }).id("palette").track_focus(this.handle).relative().w_full().h(408).min_h(0).overflow_hidden()
++      .on_key_down((e, cx) => {
++        if (e.key === "escape") { cx.stop_propagation(); return this.close(); }
++        if (!rows.length && ['down', 'up', 'pagedown', 'pageup'].includes(e.key)) { cx.stop_propagation(); return; }
++        if (e.key === "down") this.at = Math.min(this.at + 1, rows.length - 1);
++        else if (e.key === "up") this.at = Math.max(this.at - 1, 0);
++        else if (e.key === "pagedown") this.at = Math.min(this.at + SHOWN, rows.length - 1);
++        else if (e.key === "pageup") this.at = Math.max(this.at - SHOWN, 0);
++        else return;
++        const index = items.findIndex(r => r.e?.id === rows[this.at]?.e.id);
++        if (index >= 0 && (!this.visibleRange || index <= this.visibleRange.start + 1 || index >= this.visibleRange.end - 1)) this.listScroll.scroll_to_item(index, "center");
++        cx.stop_propagation(); cx.notify();
++      })
++      .child(searchHeader(t, this.input, { id: "palette-search-header", fieldId: "palette-search", focused: this.inputFocused,
++        onClear: () => { this.query = ''; this.at = 0; this.visibleRange = null; this.pinnedHead = null; this.pendingHead = null; this.moreBelow = true; this.pendingMore = null; this.listScroll.scroll_to_item(0); } })
++        .absolute().top(0).left(0).right(0).h(57).bg(t.popover))
++      .child(dialogScrollFrame(div()).id("palette-list-frame").absolute().top(57).bottom(0).left(0).right(0).mb(0)
++        .on_size_change((size, cx) => {
++          if (size.height > 0 && Math.abs(size.height - (this.listHeight ?? -1)) > 0.5) {
++            this.listHeight = size.height; cx.notify();
++          }
++        })
++        .on_scroll_wheel((_e, cx) => cx.stop_propagation())
++        .when(!items.length, el => el.child(emptyState(t, { id: 'palette-empty' })))
++        .when(Boolean(items.length), el => el
++          .child(v_virtual_list("palette-native-rows", items.length, sizes,
++            i => items[i].id,
++            range => {
++              this.visibleRange = range;
++              this.pendingHead = paletteHeading(items, range.start);
++              this.pendingMore = range.end < items.length;
++              return items.slice(range.start, range.end).map(r => {
++                if (r.head) return dialogScrollRow(menuHeading(t, r.head, h_flex())).text_color(t.foreground).id(r.id).h(HEAD_H + r.gap).px(8).pt(r.gap).pb(4).items_end();
++                const on = r.index === this.at, k = keyOf(r.e, bound);
++                return dialogScrollRow(h_flex()).id(`pl-${r.index}`).h(ROW_H).px(8).gap(10).items_center().rounded(6).cursor_pointer().text_size(13)
++                  .when(on, e => e.bg(t.selected)).hover(e => e.bg(t.hover))
++                  .child(div().flex_1().min_w(0).child(this.title(t, r.e.title, r.hits, on)))
++                  .when(searching, e => e.child(div().text_size(11.5).text_color(t.dim).child(r.e.group)))
++                  .when(Boolean(k), e => e.child(key(k)));
++              });
++            }).size_full().track_scroll(this.listScroll)
++            .on_item_click((id, cx) => { const entry = this.rows().find(r => r.e.id === id)?.e; if (entry) this.go(entry); }))
++          // Opaque fixed heading over the scrolling rows.
++          // Inline group headers still introduce upcoming sections below it.
++          .child(menuHeading(t, heading, h_flex()).id('palette-pinned-heading').absolute().top(0).left(0).right(8).h(HEAD_H)
++            .px(8).pb(4).items_end().bg(t.popover).text_color(t.foreground)
++            .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
++            .on_click((_e, cx) => cx.stop_propagation()))
++          .when(overflow && this.moreBelow, frame => frame.child(bottomFade(this, 'palette-list', t.popover, { left: 0, right: 8 })))
++          // Paint/hit-test the native rail last: headings and fade must not cover it.
++          .child(dialogScrollbar(Scrollbar.vertical("palette-native-rows").scroll_size(0, total).viewport_from_layout()))));
++  }
++
+   render() {
++    if (isCustom()) return this.renderSkin();
+     const t = theme();
+     const rows = this.rows();
+     const bound = keys();
+@@ -294,7 +399,7 @@ export default class Palette extends View {
+           .border_1()
+           .border_color(t.accent)
+           .bg(t.background)
+-          .child(svg("frame/palette/command.svg").size(16).text_color(t.dim))
++          .child(svg(win()?.platform === "macos" ? "frame/palette/command.svg" : "mods/workspace-chrome/search.svg").size(16).text_color(t.dim))
+           .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground))
+           .child(div().text_size(11).text_color(t.dim).child("Esc")),
+       )
+@@ -309,7 +414,8 @@ export default class Palette extends View {
+                 // The event bridge converts both wheel and touchpad deltas to pixels.
+                 this.scroll = Math.max(0, Math.min(this.scroll - e.delta.y, this.maxScroll));
+                 // The selection stays on screen, so the next frame doesn't scroll back to it.
+-                while (this.at < rows.length - 1 && tops[this.at].row < this.scroll) this.at++;
++                // A row that opens a group is shown with its title, so the title counts.
++                while (this.at < rows.length - 1 && (tops[this.at].head ? tops[this.at].title : tops[this.at].row) < this.scroll) this.at++;
+                 while (this.at > 0 && tops[this.at].row + ROW_H > this.scroll + LIST_H) this.at--;
+                 cx.notify();
+               })

@@ -1,0 +1,3 @@
+node --experimental-vm-modules tests/host-gate.test.mjs
+PASS host gate: newer unreviewed capabilities, minimum, malformed versions, real refusals and advisory tab audits
+

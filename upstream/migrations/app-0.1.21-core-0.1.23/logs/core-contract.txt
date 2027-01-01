@@ -1,0 +1,1 @@
+Required source RPC names and selected-version feed generation present; runtime hello, CAS and persistence semantics still require review.

@@ -1,0 +1,27 @@
+--- reviewed consumed API
++++ candidate consumed API
+@@ -1,9 +1,9 @@
+ {
+-  "AgentInfo": "export interface AgentInfo {\n  address: string;\n  pane: string;\n  space: string;\n  space_name: string;\n  tab: string;\n  tab_index: number;\n  tab_name: string;\n  \n  status: Status;\n  \n  app: string | null;\n  program: Program;\n  \n  title: string;\n  \n  seq: number;\n  \n  pinned: boolean;\n  focused: boolean;\n}",
++  "AgentInfo": "export interface AgentInfo {\n  address: string;\n  pane: string;\n  space: string;\n  space_name: string;\n  tab: string;\n  tab_index: number;\n  tab_name: string;\n  \n  status: Status;\n  \n  since: number | null;\n  \n  app: string | null;\n  program: Program;\n  \n  title: string;\n  \n  pane_name: string | null;\n  \n  seq: number;\n  \n  pinned: boolean;\n  focused: boolean;\n}",
+   "ExecResult": "export interface ExecResult {\n  code: number;\n  stdout: string;\n  stderr: string;\n}",
+   "FolderWatch": "export interface FolderWatch extends Promise<string[]> {\n  \n  cancel(): void;\n}",
+-  "OverlaySpec": "export interface OverlaySpec {\n  \n  mod?: string;\n  props?: Record<string, unknown>;\n  \n  layout?: unknown;\n  \n  kind?: \"dialog\" | \"popup\" | \"window\";\n  \n  modal?: boolean;\n  \n  frame?: \"none\";\n  \n  key?: string;\n  \n  keep?: boolean;\n  \n  width?: number;\n  height?: number;\n  at?: \"pointer\" | { x: number; y: number };\n}",
+-  "PaneInfo": "export interface PaneInfo {\n  pane: string;\n  \n  terminal: string | null;\n  mod?: string;\n  tab: string;\n  \n  title: string;\n  \n  cwd: string | null;\n  branch: string | null;\n  \n  status: Status | null;\n  app: string | null;\n  program: Program;\n  focused: boolean;\n  zoomed: boolean;\n  \n  movable: boolean;\n  \n  scroll?: PaneScroll | null;\n}",
++  "OverlaySpec": "export interface OverlaySpec {\n  \n  mod?: string;\n  props?: Record<string, unknown>;\n  \n  layout?: unknown;\n  \n  kind?: \"dialog\" | \"popup\" | \"window\";\n  \n  modal?: boolean;\n  \n  frame?: \"none\";\n  \n  key?: string;\n  \n  keep?: boolean;\n  \n  width?: number;\n  height?: number;\n  \n  at?: \"pointer\" | { x: number; y: number };\n}",
++  "PaneInfo": "export interface PaneInfo {\n  pane: string;\n  \n  terminal: string | null;\n  mod?: string;\n  tab: string;\n  \n  title: string;\n  \n  name: string | null;\n  \n  cwd: string | null;\n  branch: string | null;\n  \n  status: Status | null;\n  app: string | null;\n  program: Program;\n  focused: boolean;\n  zoomed: boolean;\n  \n  movable: boolean;\n  \n  scroll?: PaneScroll | null;\n  \n  program_background: string | null;\n}",
+   "PaneScroll": "export interface PaneScroll {\n  total: number;\n  offset: number;\n  len: number;\n  from_bottom: number;\n}",
+   "Program": "export interface Program {\n  \n  key: string;\n  \n  name: string;\n  \n  icon: string | null;\n  tint: boolean;\n  tile: string | null;\n  color: string | null;\n  shell: boolean;\n  agent: boolean;\n}",
+   "SpaceInfo": "export interface SpaceInfo {\n  id: string;\n  index: number;\n  \n  name: string;\n  \n  named: boolean;\n  \n  folder: string;\n  \n  machine: string | null;\n  \n  branch: string | null;\n  \n  active: boolean;\n  \n  status: Status | null;\n  tabs: TabInfo[];\n}",
+@@ -49,8 +49,8 @@
+   "terminals": "export function terminals(): (Record<string, any> & TerminalSelectionState)[];",
+   "theme": "export function theme(): Record<string, string>;",
+   "themes": "export function themes(): { name: string; light: boolean; colors: Record<string, string> }[];",
+-  "updates": "export function updates(): {\n  app: { version: string; ready: string | null; updates: boolean };\n  notes: { version: string; date: string; items: { headline: string; detail: string; fixed: boolean; media: { path: string; width: number; height: number }[] }[]; spotlight: boolean }[];\n  core: { version: string | null; managed: string | null; ready: string | null; updating: boolean; error: string | null };\n  checked: number | null;\n  checks: boolean;\n  checking: boolean;\n};",
++  "updates": "export function updates(): {\n  app: { version: string; available: string | null; ready: string | null; updates: boolean; downloading: boolean; error: string | null };\n  notes: { version: string; date: string; items: { headline: string; detail: string; fixed: boolean; media: { path: string; width: number; height: number }[] }[]; spotlight: boolean }[];\n  core: { version: string | null; managed: string | null; ready: string | null; updating: boolean; error: string | null };\n  mode: \"auto\" | \"notify\" | \"off\";\n  off_because: \"HERDR_APP_NO_UPDATE\" | null;\n  checked: number | null;\n  check_failed: boolean;\n  checks: boolean;\n  checking: boolean;\n};",
+   "watchFolder": "export function watchFolder(path: string): FolderWatch;",
+-  "window": "export function window(): {\n  platform: \"linux\" | \"macos\" | \"windows\";\n  titlebar: \"system\" | \"none\";\n  buttons: boolean;\n  maximized: boolean;\n  fullscreen: boolean;\n  active: boolean;\n};",
++  "window": "export function window(): {\n  platform: \"linux\" | \"macos\" | \"windows\";\n  titlebar: \"system\" | \"none\";\n  buttons: boolean;\n  maximized: boolean;\n  fullscreen: boolean;\n  active: boolean;\n  visible: boolean;\n} | null;",
+   "writeTextFile": "export function writeTextFile(path: string, text: string, expected: string | null): Promise<null>;"
+ }
+\ No newline at end of file

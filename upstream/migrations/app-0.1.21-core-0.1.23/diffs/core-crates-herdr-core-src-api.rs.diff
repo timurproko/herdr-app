@@ -1,0 +1,11 @@
+--- 6e2984629fcd600b0165f69b2e5b0bda5985ec1c/crates/herdr-core/src/api.rs
++++ d21484342a1431b018f41e753b328ad049983649/crates/herdr-core/src/api.rs
+@@ -38,7 +38,7 @@ use put::*;
+ pub use put::{begin_read, forget_puts};
+ mod waiting;
+ use run::*;
+-pub(crate) use run::{child_env, not_stopping, tail, terminal_env};
++pub(crate) use run::{child_env, not_stopping, tail, terminal_env, terminal_identity};
+ pub use types::*;
+ use waiting::*;
+ 

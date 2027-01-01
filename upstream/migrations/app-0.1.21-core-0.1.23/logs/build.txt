@@ -1,0 +1,7 @@
+node --run build
+{
+  "output": "/home/runner/work/herdr-app/herdr-app/candidate/dist",
+  "files": 1696,
+  "modules": 19
+}
+

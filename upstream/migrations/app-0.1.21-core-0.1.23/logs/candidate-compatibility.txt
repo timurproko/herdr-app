@@ -1,0 +1,1 @@
+Validated evaluated-checkout API/command adapters and document profiles; trusted baseline facts recorded separately.

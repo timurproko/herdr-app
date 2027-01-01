@@ -23,7 +23,7 @@ try {
   const options={binary:Buffer.concat([Buffer.from('synthetic executable\0'),raw])};
   put(main,raw);assert.deepEqual(restoreStartupFrames(home,output,options),{ok:true,frames:{}});
   framePatch('apply',home,output,'palette',options);
-  const expected=['v0.1.17','v0.1.18'].includes(record.release)?`main-${record.release.slice(1)}.js`:'main.js';
+  const expected=['v0.1.17','v0.1.18','v0.1.21'].includes(record.release)?`main-${record.release.slice(1)}.js`:'main.js';
   assert.equal(fs.readFileSync(main,'utf8'),fs.readFileSync(`${source}/${expected}`,'utf8'));
   assert.match(inspectFramePatch(home,output,'palette',options).main,new RegExp(expected.replaceAll('.','\\.')));
   assert.equal(restoreStartupFrames(home,output,options).ok,true);assert.match(framePatch('check',home,output,'palette',options),/match/);
@@ -36,9 +36,9 @@ try {
   framePatch('restore',home,output,'palette',options);assert.deepEqual(fs.readFileSync(main),raw,'Restore never downgrades stock or normalizes bytes');
  }
  // Native reset AND an old owned entrypoint masking the release update.
- for(const version of ['0.1.17','0.1.18'])for(const reset of [false,true]){
+ for(const version of ['0.1.17','0.1.18','0.1.21'])for(const reset of [false,true]){
   const home=path.join(temp,`upgrade-${version}-${reset}`),main=path.join(home,'frame/palette/main.js'),state=path.join(home,'.customizations/frame-palette.json');
-  const old=stock(version==='0.1.18'?'original-0.1.17-windows.js':'original-windows.js'),updated=stock(`original-${version}-windows.js`),options={binary:updated};
+  const old=stock({'0.1.17':'original-windows.js','0.1.18':'original-0.1.17-windows.js','0.1.21':'original-0.1.18-windows.js'}[version]),updated=stock(`original-${version}-windows.js`),options={binary:updated};
   put(main,old);framePatch('apply',home,output,'palette',{binary:old});
   if(reset)put(main,updated);else assert.throws(()=>framePatch('check',home,output,'palette',options),/inactive/,'Old owned payload is not certified for the new original');
   assert.equal(restoreStartupFrames(home,output,options).ok,true);
@@ -193,5 +193,23 @@ try {
   assert.ok(palette.rows().some(r=>r.head==='Mod'),'Native Mod group is reachable');
   palette.query='special';assert.equal(palette.rows()[0].e.title,'Mod action','Manifest keywords are searchable');
  }
+ // 0.1.21 stock: the same catalog, theme, manifest and dispatch contract as the native 0.1.18 frame.
+ const native21=await load('original-0.1.21.js'),custom21=await load('main-0.1.21.js');
+ for(const mode of [false,true])for(const active of ['Custom','main','terminals']){dark=mode;layout=active;assert.deepEqual(themes(custom21),themes(native21),'0.1.21 native dynamic themes preserved');}
+ skin=false;
+ const mods21=await native21.modPalettes(temp),customMods21=await custom21.modPalettes(temp);
+ assert.deepEqual(plain(customMods21),plain(mods21));
+ const all21=plain(native21.entries(mods21));
+ assert.deepEqual(plain(custom21.entries(customMods21)),all21,'0.1.21 catalog equals native');
+ const extras21=all21.filter(e=>!native21.entries().some(base=>base.id===e.id));
+ assert.ok(extras21.some(e=>e.title==='Open demo'),'0.1.21 manifest entries are listed');
+ const stock21=new native21.default(),custom21Palette=new custom21.default();stock21.recent=[];custom21Palette.recent=[];
+ for(const entry of extras21){
+  stock21.go(entry);const nativeCall=plain(calls.at(-1));
+  custom21Palette.go(entry);assert.deepEqual(plain(calls.at(-1)),nativeCall,'Own native dispatch: '+entry.title);
+ }
+ for(const bound of [[{section:'global',keys:'ctrl-k',action:'mod.open:demo'}],[{section:'global',keys:'ctrl-k',action:'space.select:2'}]])
+  for(const entry of extras21)assert.equal(custom21.keyOf(entry,bound),native21.keyOf(entry,bound),entry.title);
+ skin=true;assert.ok(custom21.entries().some(e=>e.title==='Usage'));
  console.log('PASS real palette stock: raw provenance/build, 0.1.13/16/17/18 selection, masked/reset upgrades, backups, safe skips/conflicts, actual native themes/manifests/validation/deduplication/hotkeys/clone/target dispatch, Usage policy and Custom routes');
 }finally{fs.rmSync(temp,{recursive:true,force:true});}

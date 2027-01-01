@@ -3,9 +3,11 @@
 const {createHash} = require('node:crypto');
 const {isDeepStrictEqual} = require('node:util');
 // Reviewed releases are provenance for the optional audit, not runtime permission.
-const PROFILE = Object.freeze({ apps: Object.freeze(['0.1.15', '0.1.16']), cores: Object.freeze(['0.1.19', '0.1.21', '0.1.22']), minimumApp: '0.1.15', minimumCore: '0.1.19', generation: 1 });
+const PROFILE = Object.freeze({ apps: Object.freeze(['0.1.15', '0.1.16', '0.1.21']), cores: Object.freeze(['0.1.19', '0.1.21', '0.1.22', '0.1.23']), minimumApp: '0.1.15', minimumCore: '0.1.19', generation: 1 });
 const ID = /^[a-zA-Z0-9_-]{1,200}$/;
-const NODE_FIELDS = new Set('id type children content active header size min max hidden title background border radius shadow padding focus theme colors font font_size font_weight ui_font terminal_line_height terminal_cell_width terminal_scroll_speed terminal_padding terminal_opacity gap divider movable closable resizable floating titlebar traffic_lights preview terminal_menu window_drag cloned_from'.split(' '));
+// App 0.1.21 adds optional layout keys: options and link_handlers (root only) and corners. A move
+// carries the whole tab object unchanged, so these are allowed rather than refused as unsupported.
+const NODE_FIELDS = new Set('id type children content active header size min max hidden title background border radius shadow padding focus theme colors font font_size font_weight ui_font terminal_line_height terminal_cell_width terminal_scroll_speed terminal_padding terminal_opacity gap divider movable closable resizable floating titlebar traffic_lights preview terminal_menu window_drag cloned_from options corners link_handlers'.split(' '));
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x);
 const fail = message => { throw Error(message); };
 function keys(value, allowed, where) {
