@@ -10,6 +10,13 @@ import {checkHostFacts,hostSourceFacts} from './host-api-facts.mjs';
 import {inventory as treeInventory,inventoryHash,compareRelease} from './check-tab-move.mjs';
 import {commitSha,gitBlob,githubUrl,sha256,safePath,selectedCoreGeneration} from './herdr-upgrade-releases.mjs';
 
+// Reviewed Windows stock baselines (0.1.14-0.1.16) and the 0.1.21 executable's embedded copies use CRLF line
+// endings. Comparing LF source bytes against them reports every stock file as changed, so candidates are compared
+// in that installed form. Each CRLF-recorded native original is compared the same way.
+export const installedStockBytes=bytes=>Buffer.from(bytes.toString('latin1').replace(/\r?\n/g,'\r\n'),'latin1');
+// App settings are user state, not a release default; the installed stock regression check skips them too.
+const USER_OWNED_STOCK=new Set(['settings.json']);
+
 export function walkSources(root) {
   const result={};
   function walk(dir){for(const entry of fs.readdirSync(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())walk(file);else if(entry.isFile()&&file.endsWith('.js'))result[path.relative(root,file).replaceAll('\\','/')]=fs.readFileSync(file,'utf8');}}
@@ -184,7 +191,8 @@ export async function evaluateCandidate({root,inventory,discovery,get,baseSha,he
     const originals=[];
     for(const original of patch.originals){
       const main=original.main??patch.main,bytes=fs.readFileSync(path.join(root,original.file)),custom=fs.readFileSync(path.join(root,main));
-      originals.push({...original,main,match:Buffer.compare(bytes,candidate)===0,candidateDiff:diff(`${patch.id}-${path.basename(original.file)}`,bytes,candidate,original.file,`candidate/${patch.target}/main.js`),customDiff:diff(`${patch.id}-${path.basename(original.file)}-custom`,bytes,custom,original.file,main)});
+      const form=bytes.includes('\r\n')?installedStockBytes(candidate):candidate;
+      originals.push({...original,main,match:Buffer.compare(bytes,form)===0,candidateDiff:diff(`${patch.id}-${path.basename(original.file)}`,bytes,form,original.file,`candidate/${patch.target}/main.js`),customDiff:diff(`${patch.id}-${path.basename(original.file)}-custom`,bytes,custom,original.file,main)});
     }
     if(patch.provenance)evidence[`${patch.id}-provenance.json`]=JSON.stringify(patch.provenance,null,2);
     const match=originals.some(o=>o.match);checks[patch.id]={originals,candidateSha256:sha256(candidate),sourceMatch:match,provenance:patch.provenance??null,binaryApplicability:patch.provenance?.data.installedVerification?'blocked: current installed binary not inspected; reviewed binary verification retained in provenance record':'blocked: no installed-binary provenance'};
@@ -194,10 +202,10 @@ export async function evaluateCandidate({root,inventory,discovery,get,baseSha,he
   await runner.step('baselines','Compare reviewed coverage and generate candidate-only source hashes',async()=>{
     const version=discovery.releases.app.version,baseline=inventory.baselines[version],prior=inventory.baselines[inventory.appSource.appVersion];
     const candidate={},missing=[],changed=[];
-    const covered=[...new Set(Object.values(inventory.baselines).flatMap(b=>Object.keys(b)))].sort();
+    const covered=[...new Set(Object.values(inventory.baselines).flatMap(b=>Object.keys(b)))].filter(f=>!USER_OWNED_STOCK.has(f)).sort();
     for(const file of covered) {
       const reviewedHash=prior?.[file];
-      try {const bytes=await repos.app.read(`defaults/${safePath(file)}`);candidate[file]=sha256(bytes);if(reviewedHash&&candidate[file]!==reviewedHash)changed.push(file);}
+      try {const bytes=await repos.app.read(`defaults/${safePath(file)}`);candidate[file]=sha256(installedStockBytes(bytes));if(reviewedHash&&candidate[file]!==reviewedHash)changed.push(file);}
       catch(error){missing.push({file,error:error.message});}
     }
     const mismatches=Object.entries(baseline??{}).filter(([n,h])=>candidate[n]!==h).map(([file,expected])=>({file,expected,actual:candidate[file]??null}));

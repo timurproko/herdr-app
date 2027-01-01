@@ -5,9 +5,12 @@ import {HOST_CONTRACT} from '../src/integration/herdr/compatibility.js';
 import {hostSourceFacts} from '../tools/host-api-facts.mjs';
 import {inventoryHash} from '../tools/check-tab-move.mjs';
 import {reviewInventory,gitBlob,sha256} from '../tools/herdr-upgrade-releases.mjs';
-import {parseCommands,sdkSurface,surfaceChanges,sourceRepository,StepRunner,testEnvironment,runCheck,evaluateCandidate,walkSources} from '../tools/herdr-upgrade-evaluate.mjs';
+import {parseCommands,sdkSurface,surfaceChanges,sourceRepository,StepRunner,testEnvironment,runCheck,evaluateCandidate,walkSources,installedStockBytes} from '../tools/herdr-upgrade-evaluate.mjs';
 const root=process.cwd(),scratch=fs.mkdtempSync(path.resolve('.artifacts/herdr-eval-'));
 try {
+  // Intent: Herdr 0.1.21 baseline review. Reviewed Windows stock files are CRLF; an LF source file must compare equal to its installed form.
+  assert.equal(sha256(installedStockBytes(Buffer.from('line one\nline two\n'))),sha256(Buffer.from('line one\r\nline two\r\n')));
+  assert.equal(sha256(installedStockBytes(Buffer.from('already\r\ncrlf\r\n'))),sha256(Buffer.from('already\r\ncrlf\r\n')));
   const text='pub const COMMANDS: &[Command] = &[\n cmd("tab.new", &[opt("space"), req("id")], "About"),\n];';
   assert.deepEqual(parseCommands(text)['tab.new'],[{name:'space',required:false},{name:'id',required:true}]);
   assert.throws(()=>parseCommands(text.replace('opt("space")','newArg()')),/arguments/);
@@ -91,7 +94,7 @@ try {
   assert.equal(reviewed17.checks.palette.sourceMatch,true);
   const selected=reviewed17.checks.palette.originals.find(o=>o.match);assert.equal(selected.file,palette17.file);assert.equal(selected.main,'src/integration/native-patches/palette/main-0.1.17.js');
   assert.match(reviewed17.evidence[selected.customDiff],/main-0.1.17.js/);
-  assert.equal(reviewed17.checks.palette.originals.find(o=>o.file.endsWith('/original-0.1.17-windows.js')).match,false);
+  assert.equal(reviewed17.checks.palette.originals.find(o=>o.file.endsWith('/original-0.1.17-windows.js')).match,true,'the CRLF installed form of the same 0.1.17 source matches the Windows original');
   assert.equal(JSON.parse(reviewed17.evidence['palette-provenance.json']).data.installedVerification.release,'v0.1.18');
   assert.equal(JSON.parse(reviewed17.evidence['palette-provenance.json']).data.previousInstalledVerifications[0].release,'v0.1.17');
   assert.equal(reviewed17.checks.feedback.provenance.data.installedVerification.release,'v0.1.17');
