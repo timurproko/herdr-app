@@ -1,0 +1,13 @@
+{
+  "generation": 1,
+  "generationEvidence": {
+    "status": "available",
+    "version": "0.1.23",
+    "generation": 1,
+    "feedVersion": "0.1.23",
+    "source": "https://releases.herdr.dev/core/latest.json",
+    "feedSha256": "01fde1c8b51b43957576e9263e2aba409d49cd13377f9ee3d85aad76e05cbf69"
+  },
+  "expectedGeneration": 1,
+  "missing": []
+}

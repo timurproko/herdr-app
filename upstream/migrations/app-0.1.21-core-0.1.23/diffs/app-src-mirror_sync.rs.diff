@@ -1,0 +1,10 @@
+--- 034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f/src/mirror_sync.rs
++++ 4e6c8b3b3a146925aeae9069d4c06d328c2c44a1/src/mirror_sync.rs
+@@ -13,6 +13,7 @@ pub struct Slot {
+     pub available: bool,
+     pub read_attempted: bool,
+     pub connected: bool,
++    pub legacy_child_lifetime: bool,
+     connected_since: Option<u64>,
+     pub pending: Option<mpsc::Receiver<Outcome>>,
+     pub dirty: bool,

@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "version": "0.1.21",
+  "reviewed": false,
+  "versionStatus": {
+    "supported": true,
+    "minimum": "0.1.13",
+    "lastReviewed": "0.1.16",
+    "reason": null,
+    "advisory": "Herdr 0.1.21 is newer than last reviewed 0.1.16; required capabilities checked, native patches reviewed separately."
+  },
+  "missingApi": [],
+  "missingCommands": [],
+  "directImports": []
+}

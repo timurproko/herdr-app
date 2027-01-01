@@ -1,0 +1,3 @@
+node --experimental-vm-modules tests/tab-move.test.mjs
+PASS: 586 tab-move planner, preservation, version/identity, CAS conflict, unknown-outcome, metadata repair and descendant-isolation assertions (synthetic Core only)
+

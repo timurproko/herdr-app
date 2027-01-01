@@ -1,0 +1,4146 @@
+{
+  "schema": "herdr-migration-v1",
+  "baseSha": "711c4c4f62258027d1e72d31faaa3f2fe916cfdf",
+  "headSha": "711c4c4f62258027d1e72d31faaa3f2fe916cfdf",
+  "discovery": {
+    "releases": {
+      "core": {
+        "version": "0.1.23",
+        "feed": {
+          "version": "0.1.23",
+          "generation": 1,
+          "notes": "**Kept terminals bring their program back.** A program that tells the terminal how to resume it (OSC 7577; pi does) starts again in its folder after a reboot, a crash or a core stop, instead of leaving a bare shell. (#429, #433)",
+          "targets": {
+            "linux-aarch64": {
+              "url": "https://releases.herdr.dev/core/0.1.23/herdr-core-linux-aarch64.tar.gz",
+              "sha256": "7ea2d4a3ed1d5b8b93331f72666aabf6e219dc73c1791a84ab4ff4a6ef93483d"
+            },
+            "linux-x86_64": {
+              "url": "https://releases.herdr.dev/core/0.1.23/herdr-core-linux-x86_64.tar.gz",
+              "sha256": "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
+            },
+            "macos-aarch64": {
+              "url": "https://releases.herdr.dev/core/0.1.23/herdr-core-macos-aarch64.tar.gz",
+              "sha256": "42627cb9328d181b80aaa82f64e4f404fd7df12f9f8c723269d7208d5ea76d09"
+            },
+            "macos-x86_64": {
+              "url": "https://releases.herdr.dev/core/0.1.23/herdr-core-macos-x86_64.tar.gz",
+              "sha256": "e0fb56a1ed6209bfff082ad78344e2b5847fbe3122db55df355d5bbb4c2a8e33"
+            },
+            "windows-x86_64": {
+              "url": "https://releases.herdr.dev/core/0.1.23/herdr-core-windows-x86_64.zip",
+              "sha256": "453e31fdb4827b087ae0e8e596e73882fe66be0d6c9e9d27afe4a90f8b31d723"
+            }
+          }
+        },
+        "feedSha256": "01fde1c8b51b43957576e9263e2aba409d49cd13377f9ee3d85aad76e05cbf69",
+        "commit": "d21484342a1431b018f41e753b328ad049983649",
+        "generationEvidence": {
+          "status": "available",
+          "version": "0.1.23",
+          "generation": 1,
+          "feedVersion": "0.1.23",
+          "source": "https://releases.herdr.dev/core/latest.json",
+          "feedSha256": "01fde1c8b51b43957576e9263e2aba409d49cd13377f9ee3d85aad76e05cbf69"
+        }
+      },
+      "app": {
+        "version": "0.1.21",
+        "feed": {
+          "version": "0.1.21",
+          "core_min": "0.1.11",
+          "notes": "Herdr 0.1.21",
+          "targets": {
+            "linux-aarch64": {
+              "url": "https://releases.herdr.dev/app/0.1.21/herdr-app-linux-aarch64.tar.gz",
+              "sha256": "cf5f607729cbd2a67142ceeadfb0806cef07c7367e4e87dc3800e53efb8bbfa2"
+            },
+            "linux-x86_64": {
+              "url": "https://releases.herdr.dev/app/0.1.21/herdr-app-linux-x86_64.tar.gz",
+              "sha256": "bcd5055b2309268cdd9e7fa4b6ddfa3e3abc5c6ffb133dcbe61cea44a4a51d35"
+            },
+            "macos-aarch64": {
+              "url": "https://releases.herdr.dev/app/0.1.21/herdr-app-macos-aarch64.tar.gz",
+              "sha256": "059211c15036c5c71ae5c8dd6b7f628c787d60cfd1d189314f50c88d6a2345dc"
+            },
+            "windows-x86_64": {
+              "url": "https://releases.herdr.dev/app/0.1.21/herdr-app-windows-x86_64.tar.gz",
+              "sha256": "f3aa46d831b820315c5df0a07be39cbe7e88adbc0c5fbd648ab3c357806621f1"
+            }
+          }
+        },
+        "feedSha256": "fb2c3231700230fcb39cdab77f7ebae17eb1195752cd01652faa2105838486bc",
+        "commit": "4e6c8b3b3a146925aeae9069d4c06d328c2c44a1"
+      }
+    },
+    "errors": {},
+    "candidates": {
+      "core": "0.1.23",
+      "app": "0.1.21"
+    }
+  },
+  "inventory": {
+    "host": {
+      "versions": [
+        "0.1.13",
+        "0.1.14",
+        "0.1.15",
+        "0.1.16"
+      ],
+      "profiles": [
+        "0.1.13",
+        "0.1.14",
+        "0.1.15",
+        "0.1.16"
+      ]
+    },
+    "documents": {
+      "app": [
+        "0.1.15",
+        "0.1.16"
+      ],
+      "core": [
+        "0.1.19",
+        "0.1.21",
+        "0.1.22"
+      ],
+      "generation": 1
+    },
+    "appSource": {
+      "version": 1,
+      "repository": "herdrdev/herdr-app",
+      "appVersion": "0.1.16",
+      "commit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f",
+      "inventorySha256": "0d5bd5e15b1372bf5cae44b0142cd780b3d4fed878a072a41ce9c9ead0935162",
+      "criticalFiles": {
+        "src/mirror.rs": "0d16d2b02b3f6d48ae101868e3d7ba4616ec3d7a",
+        "src/mirror_sync.rs": "8d13a990dc64e9fea6bd6a0061118b0e59480818",
+        "src/layout.rs": "ebe141a9c74faf16ed56fd23b42f2839705cd712",
+        "src/model.rs": "f0de13730dad81551bb7338ee415076782d4c7ad",
+        "src/window.rs": "41c07e87628f3f926b95d6e84a351a0a5d1896e3"
+      }
+    },
+    "coreSource": {
+      "version": 1,
+      "repository": "herdrdev/herdr-core",
+      "coreVersion": "0.1.22",
+      "commit": "6e2984629fcd600b0165f69b2e5b0bda5985ec1c",
+      "review": "docs/TAB-MOVE-CORE-0.1.22-REVIEW.md",
+      "criticalFiles": {
+        "crates/herdr-core/src/api.rs": "06889e5d4f69918321920078e04a05c80ae856a5",
+        "crates/herdr-core/src/api/doc.rs": "b9fcbf3dd239e4c40f756766308cac090987ff55",
+        "crates/herdr-core/src/api/types.rs": "ce42234d2ab1843ad90de77d74edcf14c5fa80eb",
+        "crates/herdr-core/src/events.rs": "1a6071f5c8b78ecd5a8df5e2506179b6d6143009",
+        "crates/herdr-core/src/remote.rs": "b03cef1ac058d19bd4f647870ef4cdbb75e8045e",
+        "crates/herdr-core/src/remote/run.rs": "d6e30224cdf0209eb1b09581594e7cd7ba5abe20",
+        "crates/herdr-core/src/runtime.rs": "9e287161a97303c21d66d247117794e9026ba22b",
+        "crates/herdr-core/src/runtime/persistence.rs": "e3b44839c777c9b6282e41eb2aedb8054dece75a",
+        "crates/herdr-core/src/paths.rs": "6889a1b618227d2459bbb8a500a2aa1969dce53b",
+        "crates/herdr-core/src/server.rs": "3505629c7c913ee47825ff3ff2788fd0b273830b",
+        "crates/herdr-core/src/cli.rs": "87a9e7bf072db1595ddf80621bcc7cec4e22b965",
+        "crates/herdr-core/src/platform/windows.rs": "6960044c93ce3805df543ab8daaf6ec03ce635b5",
+        "schema/hc.openrpc.json": "a670005d2d90a52dbc9d47181a9a8c3406b4b8ab"
+      }
+    },
+    "baselines": {
+      "0.1.13": {
+        "mods/spaces/main.js": "e9e721fe275bd1d7df2b7b9edff8c0ba548f2bd5be08d11ad8612bd1ccdfcdd5",
+        "mods/spaces/mod.json": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3",
+        "mods/agents/main.js": "16a027cab48a5c064f191206a3c0dcbd64d9b3cc2abc4f5135f2ad717aa6cf62",
+        "mods/agents/mod.json": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640",
+        "mods/tabs/main.js": "afb6b3c4f76e636d1e881888ac879552c6e20e1dd003d7ddf20945618ddb1af0",
+        "mods/tabs/mod.json": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f",
+        "mods/tabs/win-close.svg": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6",
+        "mods/tabs/win-max.svg": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a",
+        "mods/tabs/win-min.svg": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0",
+        "mods/tabs/win-restore.svg": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5",
+        "mods/pane/close.svg": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845",
+        "mods/pane/main.js": "37a98c7d6a0cf0e3ec016c05f06c438641f6f9660f9a8c2de9a69c40c35cf3f9",
+        "mods/pane/mod.json": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b",
+        "mods/pane/split-down.svg": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39",
+        "mods/pane/split-right.svg": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd",
+        "mods/pane/unzoom.svg": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895",
+        "mods/pane/zoom.svg": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1",
+        "mods/workspace-chrome/archive.svg": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920",
+        "mods/workspace-chrome/branch.svg": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a",
+        "mods/workspace-chrome/check.svg": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf",
+        "mods/workspace-chrome/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/workspace-chrome/chevron-left.svg": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4",
+        "mods/workspace-chrome/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/workspace-chrome/circle-check.svg": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d",
+        "mods/workspace-chrome/clock.svg": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71",
+        "mods/workspace-chrome/file-text.svg": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+        "mods/workspace-chrome/files.svg": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a",
+        "mods/workspace-chrome/folder-plus.svg": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+        "mods/workspace-chrome/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/workspace-chrome/git-branch.svg": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7",
+        "mods/workspace-chrome/git-compare.svg": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c",
+        "mods/workspace-chrome/layers.svg": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+        "mods/workspace-chrome/main.js": "08e5ff02d35ae0ba3b472cf5ce62ce91b978d625b370ab1510b6694904552306",
+        "mods/workspace-chrome/minus.svg": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77",
+        "mods/workspace-chrome/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/workspace-chrome/monitor.svg": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb",
+        "mods/workspace-chrome/panel-left.svg": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161",
+        "mods/workspace-chrome/panel-right.svg": "f08d7cf0bd8adcb57dd80f1dbfd7f43c92c69858104944944b8c0aadd8313d50",
+        "mods/workspace-chrome/pin-off.svg": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab",
+        "mods/workspace-chrome/pin.svg": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12",
+        "mods/workspace-chrome/plus.svg": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9",
+        "mods/workspace-chrome/search.svg": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2",
+        "mods/workspace-chrome/server.svg": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f",
+        "mods/workspace-chrome/settings.svg": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454",
+        "mods/workspace-chrome/sidebar.svg": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f",
+        "mods/workspace-chrome/spinner.svg": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede",
+        "mods/workspace-chrome/square-pen.svg": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+        "mods/workspace-chrome/square.svg": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853",
+        "mods/workspace-chrome/terminal.svg": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+        "mods/workspace-chrome/x.svg": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183",
+        "mods/workspace-status/main.js": "f6252bb324b3b661989b6d4a655f028b10d4a1f416e63f6e27a45010e2bd9373",
+        "mods/workspace-status/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/files/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/files/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/files/file.svg": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83",
+        "mods/files/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/files/main.js": "8296131be2d680db91711f1cd3a79d67de6b11b3328c06dfe8957028ec9bf7cf",
+        "mods/files/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/changes/changes.svg": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1",
+        "mods/changes/main.js": "d1d7a882df768dd5063221fb2486446ec965903e5f64850871b782c0876142d5",
+        "mods/changes/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/menu/main.js": "d082b899116f0b74242b6f46184bbe7c9885e9da85b56e85530e1c26f33faaab",
+        "mods/menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/new-menu/main.js": "9c4c2b44e82db990934c7ec6bff5359ba55e6343ec87cd5de21ffbb6c9884e1e",
+        "mods/new-menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/picker/main.js": "a71a7ccd1ae2b16225a05c2a1fdfedbd4528830c8689d7be38bd96a958bfea62",
+        "mods/picker/mod.json": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a",
+        "layouts/main.json": "6015c99f5f002fed1580fbfb9f6bcb167c152785a54bc595d800520319149608",
+        "settings.json": "803c3a77a17676e9ef299dde9775a25456d32fcc2e822e91131d2a817be23a61",
+        "keys.json": "f9db775e39308afd1bbf8b7c0f0fee6738638eee727d3a763584f0caaea6b7d2",
+        "mods/machine-add/main.js": "71b85e6e3a83095ea6d461201dc655450c3952028c0c0e7270d2d671d22159d3",
+        "mods/machine-add/mod.json": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb",
+        "mods/worktree/main.js": "e480c47f7de6e0614f05aa3122b12a7b79af75df457c76c9ceeb8d0b9d5c2d92",
+        "mods/worktree/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+      },
+      "0.1.14": {
+        "mods/spaces/main.js": "2ee69826a34614ee65f0dc8c0ac93ef6e185cd1f489170840322b6154207576d",
+        "mods/spaces/mod.json": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3",
+        "mods/agents/main.js": "ed0bc2ebf4520a87d3df3c2966e737ce19f2cdb1f34dcefeeabc01ee350fb2a4",
+        "mods/agents/mod.json": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640",
+        "mods/tabs/main.js": "afb6b3c4f76e636d1e881888ac879552c6e20e1dd003d7ddf20945618ddb1af0",
+        "mods/tabs/mod.json": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f",
+        "mods/tabs/win-close.svg": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6",
+        "mods/tabs/win-max.svg": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a",
+        "mods/tabs/win-min.svg": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0",
+        "mods/tabs/win-restore.svg": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5",
+        "mods/pane/close.svg": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845",
+        "mods/pane/main.js": "37a98c7d6a0cf0e3ec016c05f06c438641f6f9660f9a8c2de9a69c40c35cf3f9",
+        "mods/pane/mod.json": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b",
+        "mods/pane/split-down.svg": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39",
+        "mods/pane/split-right.svg": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd",
+        "mods/pane/unzoom.svg": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895",
+        "mods/pane/zoom.svg": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1",
+        "mods/workspace-chrome/archive.svg": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920",
+        "mods/workspace-chrome/branch.svg": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a",
+        "mods/workspace-chrome/check.svg": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf",
+        "mods/workspace-chrome/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/workspace-chrome/chevron-left.svg": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4",
+        "mods/workspace-chrome/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/workspace-chrome/circle-check.svg": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d",
+        "mods/workspace-chrome/clock.svg": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71",
+        "mods/workspace-chrome/file-text.svg": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+        "mods/workspace-chrome/files.svg": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a",
+        "mods/workspace-chrome/folder-plus.svg": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+        "mods/workspace-chrome/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/workspace-chrome/git-branch.svg": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7",
+        "mods/workspace-chrome/git-compare.svg": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c",
+        "mods/workspace-chrome/layers.svg": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+        "mods/workspace-chrome/main.js": "2e5e3896176659bfec7a703dcb637e4c0c5f869f9e7f95ad69e46e7931277824",
+        "mods/workspace-chrome/minus.svg": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77",
+        "mods/workspace-chrome/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/workspace-chrome/monitor.svg": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb",
+        "mods/workspace-chrome/panel-left.svg": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161",
+        "mods/workspace-chrome/panel-right.svg": "f08d7cf0bd8adcb57dd80f1dbfd7f43c92c69858104944944b8c0aadd8313d50",
+        "mods/workspace-chrome/pin-off.svg": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab",
+        "mods/workspace-chrome/pin.svg": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12",
+        "mods/workspace-chrome/plus.svg": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9",
+        "mods/workspace-chrome/search.svg": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2",
+        "mods/workspace-chrome/server.svg": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f",
+        "mods/workspace-chrome/settings.svg": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454",
+        "mods/workspace-chrome/sidebar.svg": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f",
+        "mods/workspace-chrome/spinner.svg": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede",
+        "mods/workspace-chrome/square-pen.svg": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+        "mods/workspace-chrome/square.svg": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853",
+        "mods/workspace-chrome/terminal.svg": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+        "mods/workspace-chrome/x.svg": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183",
+        "mods/workspace-status/main.js": "f6252bb324b3b661989b6d4a655f028b10d4a1f416e63f6e27a45010e2bd9373",
+        "mods/workspace-status/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/files/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/files/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/files/file.svg": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83",
+        "mods/files/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/files/main.js": "8296131be2d680db91711f1cd3a79d67de6b11b3328c06dfe8957028ec9bf7cf",
+        "mods/files/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/changes/changes.svg": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1",
+        "mods/changes/main.js": "03461c717c898e50d6c7fa06455b088c516c9fff40f82f5711b53cd7f4841cda",
+        "mods/changes/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/menu/main.js": "17a524788ef5db4c312dde93dc268674167baa40ee82128cacdfd24db46d3316",
+        "mods/menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/new-menu/main.js": "9c4c2b44e82db990934c7ec6bff5359ba55e6343ec87cd5de21ffbb6c9884e1e",
+        "mods/new-menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/picker/main.js": "a71a7ccd1ae2b16225a05c2a1fdfedbd4528830c8689d7be38bd96a958bfea62",
+        "mods/picker/mod.json": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a",
+        "layouts/main.json": "6015c99f5f002fed1580fbfb9f6bcb167c152785a54bc595d800520319149608",
+        "settings.json": "803c3a77a17676e9ef299dde9775a25456d32fcc2e822e91131d2a817be23a61",
+        "keys.json": "f9db775e39308afd1bbf8b7c0f0fee6738638eee727d3a763584f0caaea6b7d2",
+        "mods/machine-add/main.js": "70f462546cd64df1930eeb5af68495d54a246a0831df08d27bcf9a67208f4445",
+        "mods/machine-add/mod.json": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb",
+        "mods/worktree/main.js": "57931301815fd704dfa07ba7584196ad9c3b12a5c41e6c1c6dc285bcee5d8942",
+        "mods/worktree/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+      },
+      "0.1.15": {
+        "mods/spaces/main.js": "ae4a41334d3f6de5acb6149c1f68c911def9bff09637e34e81976f11aac199f8",
+        "mods/spaces/mod.json": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3",
+        "mods/agents/main.js": "db419d2430ad7d37e5adff1b264d1d2446ff0dc8b6ef73ce10fe2f302d8a3e45",
+        "mods/agents/mod.json": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640",
+        "mods/tabs/main.js": "90c0a562a44b4ecd53720979087cbc02993852161c7024dfd9878b9c512910d3",
+        "mods/tabs/mod.json": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f",
+        "mods/tabs/win-close.svg": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6",
+        "mods/tabs/win-max.svg": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a",
+        "mods/tabs/win-min.svg": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0",
+        "mods/tabs/win-restore.svg": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5",
+        "mods/pane/close.svg": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845",
+        "mods/pane/main.js": "148cf7e150798d6f4a6b141f3ac97b121b810906154cfe00f5dc9f9b75cbb659",
+        "mods/pane/mod.json": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b",
+        "mods/pane/split-down.svg": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39",
+        "mods/pane/split-right.svg": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd",
+        "mods/pane/unzoom.svg": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895",
+        "mods/pane/zoom.svg": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1",
+        "mods/workspace-chrome/archive.svg": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920",
+        "mods/workspace-chrome/branch.svg": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a",
+        "mods/workspace-chrome/check.svg": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf",
+        "mods/workspace-chrome/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/workspace-chrome/chevron-left.svg": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4",
+        "mods/workspace-chrome/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/workspace-chrome/circle-check.svg": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d",
+        "mods/workspace-chrome/clock.svg": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71",
+        "mods/workspace-chrome/file-text.svg": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+        "mods/workspace-chrome/files.svg": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a",
+        "mods/workspace-chrome/folder-plus.svg": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+        "mods/workspace-chrome/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/workspace-chrome/git-branch.svg": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7",
+        "mods/workspace-chrome/git-compare.svg": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c",
+        "mods/workspace-chrome/layers.svg": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+        "mods/workspace-chrome/main.js": "2e5e3896176659bfec7a703dcb637e4c0c5f869f9e7f95ad69e46e7931277824",
+        "mods/workspace-chrome/minus.svg": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77",
+        "mods/workspace-chrome/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/workspace-chrome/monitor.svg": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb",
+        "mods/workspace-chrome/panel-left.svg": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161",
+        "mods/workspace-chrome/panel-right.svg": "f08d7cf0bd8adcb57dd80f1dbfd7f43c92c69858104944944b8c0aadd8313d50",
+        "mods/workspace-chrome/pin-off.svg": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab",
+        "mods/workspace-chrome/pin.svg": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12",
+        "mods/workspace-chrome/plus.svg": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9",
+        "mods/workspace-chrome/search.svg": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2",
+        "mods/workspace-chrome/server.svg": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f",
+        "mods/workspace-chrome/settings.svg": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454",
+        "mods/workspace-chrome/sidebar.svg": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f",
+        "mods/workspace-chrome/spinner.svg": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede",
+        "mods/workspace-chrome/square-pen.svg": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+        "mods/workspace-chrome/square.svg": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853",
+        "mods/workspace-chrome/terminal.svg": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+        "mods/workspace-chrome/x.svg": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183",
+        "mods/workspace-status/main.js": "f6252bb324b3b661989b6d4a655f028b10d4a1f416e63f6e27a45010e2bd9373",
+        "mods/workspace-status/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/files/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/files/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/files/file.svg": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83",
+        "mods/files/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/files/main.js": "8296131be2d680db91711f1cd3a79d67de6b11b3328c06dfe8957028ec9bf7cf",
+        "mods/files/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/changes/changes.svg": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1",
+        "mods/changes/main.js": "9d5c9fa0b28a8415e6ad6e2d07437fae0d1276e566b7b2129de099aa28e88593",
+        "mods/changes/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/menu/main.js": "17a524788ef5db4c312dde93dc268674167baa40ee82128cacdfd24db46d3316",
+        "mods/menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/new-menu/main.js": "ddbb56e629cef98fc15ba8ccce6ddd637b05215c32a2790f3118d68d3240f0b5",
+        "mods/new-menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/picker/main.js": "9b83340e8ddad954ff23faba46c48d344265c70b181aec9f8392471e05cbdba6",
+        "mods/picker/mod.json": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a",
+        "layouts/main.json": "6015c99f5f002fed1580fbfb9f6bcb167c152785a54bc595d800520319149608",
+        "settings.json": "803c3a77a17676e9ef299dde9775a25456d32fcc2e822e91131d2a817be23a61",
+        "keys.json": "f9db775e39308afd1bbf8b7c0f0fee6738638eee727d3a763584f0caaea6b7d2",
+        "mods/machine-add/main.js": "bd49d52bf495b77a64086e10e9362e6bb7bc1b72d9839f019c5be86ae1aaf3ad",
+        "mods/machine-add/mod.json": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb",
+        "mods/worktree/main.js": "9d7551b2d27a8dadbc47d7832f287be6773c3b3f0679d4ea087167849f84caff",
+        "mods/worktree/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+      },
+      "0.1.16": {
+        "mods/spaces/main.js": "eef42839285ec5023c07362a807179a7f65062b3ed3a834dc52efaea3153618a",
+        "mods/spaces/mod.json": "0542737574ed87acce631aded07349a4fa617c5c3001d454593c55fabc6288a3",
+        "mods/agents/main.js": "08e3206bdc3badb6d9c4cd2df03cb9b6000863db04d361d22e2815833c2fefde",
+        "mods/agents/mod.json": "cab45a2bc8c38cf75fe31e6e296624b0dbcb735af766c4dc3209f45f1b81c640",
+        "mods/tabs/main.js": "dbd0a8575f517776b24c5d5f5d0a245aee47d56c78f7a6165b00bb7c14e4ceec",
+        "mods/tabs/mod.json": "ee91e30eea29cd0ac3bd9390d9897e487bb1f82e8dc9bb4ee1fdc550e1aaf73f",
+        "mods/tabs/win-close.svg": "3f796afc235645a5e4cdc6ecc5e63924e22e68512748b5bc2ffa834261e1ebf6",
+        "mods/tabs/win-max.svg": "d2ad3eb5cc2dadbdf83c8e946790fe3a521cde1ffef9e69275bafc1c83154a1a",
+        "mods/tabs/win-min.svg": "6a3275e78b894098042baae37229614dbe39dd37eac09f766c6ed1cf31960fe0",
+        "mods/tabs/win-restore.svg": "78f8df30268430b7ff2fd4724273ca65e0d0df51060125d86643776dc45eace5",
+        "mods/pane/close.svg": "72178e12ddcb1a8e39532667dc51d69f0f1daf5d5430069531c3bc4c0b1bc845",
+        "mods/pane/main.js": "148cf7e150798d6f4a6b141f3ac97b121b810906154cfe00f5dc9f9b75cbb659",
+        "mods/pane/mod.json": "8644c52235fec606a10290a9a3ac9d736d2b70d0d705ef381a57bca32547786b",
+        "mods/pane/split-down.svg": "51c2ec79289ec72d20d5f1ca6f3e59258feda1b563332f68ff8c8cfb1905af39",
+        "mods/pane/split-right.svg": "dfcf6ef08bbc90e99264a49efc94237d4fc1ea77b31b5f0fed8ac198d11630dd",
+        "mods/pane/unzoom.svg": "7c43b98dde47b728c2afb9358dd5a06c1804f8374e89ea1cce457c8b5ae67895",
+        "mods/pane/zoom.svg": "5141c5593a2637d864dbf4dd8d59716eac0d51f68d0de7dacdd4f7d1a54a74c1",
+        "mods/workspace-chrome/archive.svg": "a629b88c3ce0bf094d6c0523771b05bb0abc6a5b488629613483d670ae70e920",
+        "mods/workspace-chrome/branch.svg": "35519e7b267bfb103e987841a49b6c7436a2980e41bd583ebcf74aa15aa3d44a",
+        "mods/workspace-chrome/check.svg": "072837bbcce6546bb521594b322aa5bc46bdf121d6aa383241f789092aebfcdf",
+        "mods/workspace-chrome/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/workspace-chrome/chevron-left.svg": "072638ebb1bca9575b933a12929b7df75e22cba43d3eb4e60b54c7b16dbdd7f4",
+        "mods/workspace-chrome/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/workspace-chrome/circle-check.svg": "23259d7b379feea47e22355df4448a8467cd3ac7796c554e10126d80a9fb7f9d",
+        "mods/workspace-chrome/clock.svg": "5a0a2fd423ceb39bf638975ead41ccd8379cae594294a388779830ae5199ca71",
+        "mods/workspace-chrome/file-text.svg": "e41dbe0ed48c0580efcda4d008aa56572e64bfe944d2b4132ef2a749263ed678",
+        "mods/workspace-chrome/files.svg": "208729deeba1e05cfb813bd9f095a253ab422da08749b35d9f8d8f101cd9d32a",
+        "mods/workspace-chrome/folder-plus.svg": "71c22d10b6135b635ddb6441f40abdcb8f9030c922b5378092e8cbf86eeadb50",
+        "mods/workspace-chrome/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/workspace-chrome/git-branch.svg": "616180394534054ab798c2f96442cec088e658c950bd59c436883a7426dc8ad7",
+        "mods/workspace-chrome/git-compare.svg": "e46a4db36fd9650cc457df877789b90e3c52cfd969117083a04a03863527c48c",
+        "mods/workspace-chrome/layers.svg": "b74bbe074ed6842c532b9619c8a281894b2f6a60f10db724448679904fce7cb7",
+        "mods/workspace-chrome/main.js": "2e5e3896176659bfec7a703dcb637e4c0c5f869f9e7f95ad69e46e7931277824",
+        "mods/workspace-chrome/minus.svg": "f99b061f71bc4ee68880922c3e60e6027799191aaf2a2b6ac53195981de50c77",
+        "mods/workspace-chrome/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/workspace-chrome/monitor.svg": "1e6ebca6061c7cc2c4f40ede010609c516e3045ce50160a7c55590f1c748d5eb",
+        "mods/workspace-chrome/panel-left.svg": "851674e784a1556051596da57872b24a37ef88a64223c5bc23704f99738b1161",
+        "mods/workspace-chrome/panel-right.svg": "f08d7cf0bd8adcb57dd80f1dbfd7f43c92c69858104944944b8c0aadd8313d50",
+        "mods/workspace-chrome/pin-off.svg": "e2425ae5032dff1cfa7d39450d01fa1739d69769d6b82f2b7779bb45ade1cdab",
+        "mods/workspace-chrome/pin.svg": "e0aafb7bf8ecb91cd76f1d665edfcb6854ae1794996a127774b6ce2c70d9dc12",
+        "mods/workspace-chrome/plus.svg": "4f6267121dac9be98a6ce8ee21c80062a4c3148b10cb1fdf7edbe200aa7e40c9",
+        "mods/workspace-chrome/search.svg": "9aa5ec457dc8b2e03772eff4f65deea3a3b476a9e962faf730962d75774b72a2",
+        "mods/workspace-chrome/server.svg": "3e82b0326079537303ee9bfc025800b5a87ac809299a40875c6fc4fb43e5c13f",
+        "mods/workspace-chrome/settings.svg": "08d712896c65f1151615535e9717430ef9a1e44c18c27be3b4b317180dc2b454",
+        "mods/workspace-chrome/sidebar.svg": "16080542e4fbd39ad62ee176e158e92239692d5ea5c58ff7f28368f784f5435f",
+        "mods/workspace-chrome/spinner.svg": "3e93288fbfddcb17ecfc933821cf61915e537b7e6d0443fdb3d6aed17ddaeede",
+        "mods/workspace-chrome/square-pen.svg": "4fda4fc7bc4c259e2b254a5ef2b5e138dcf285fc90229b18c4d56341e137c936",
+        "mods/workspace-chrome/square.svg": "e9fee6eb9e95dea964e8312cea8ed8e377a8ed318daa9d77b2109b701eae4853",
+        "mods/workspace-chrome/terminal.svg": "7c133a2bf25c11aa74d5b0c61c75a6df7bdf8bceddf1f06f87a20c12d1381a8c",
+        "mods/workspace-chrome/x.svg": "8068f39aa7bdd22e9ad014fbbdee1b2d68d3824911daee125cf3ec8d1c801183",
+        "mods/workspace-status/main.js": "f6252bb324b3b661989b6d4a655f028b10d4a1f416e63f6e27a45010e2bd9373",
+        "mods/workspace-status/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/files/chevron-down.svg": "a0f2f520fd68ef61052c3c4c77d153a812e9ba688dcde468bc3c953c528a3310",
+        "mods/files/chevron-right.svg": "a8a1e0719871dc10acfbcc35ba6ca62e910fcd4f45d80fbedb123756d3b5b2e5",
+        "mods/files/file.svg": "47fe84add67ccbe87989ddf0e5960d70ecbe8e23ba7ad67918965f072f9f3c83",
+        "mods/files/folder.svg": "58c8f4833a3ea54b9052ded9ef67a715c5ebc26caf3d753e0803ff1ff0488bc5",
+        "mods/files/main.js": "8296131be2d680db91711f1cd3a79d67de6b11b3328c06dfe8957028ec9bf7cf",
+        "mods/files/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/changes/changes.svg": "6b29853c62c84eecee9fda1c03e23b49417cfbe47bbdc95e8b9822cf4d6743b1",
+        "mods/changes/main.js": "9d5c9fa0b28a8415e6ad6e2d07437fae0d1276e566b7b2129de099aa28e88593",
+        "mods/changes/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/menu/main.js": "17a524788ef5db4c312dde93dc268674167baa40ee82128cacdfd24db46d3316",
+        "mods/menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/new-menu/main.js": "ddbb56e629cef98fc15ba8ccce6ddd637b05215c32a2790f3118d68d3240f0b5",
+        "mods/new-menu/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625",
+        "mods/picker/main.js": "9b83340e8ddad954ff23faba46c48d344265c70b181aec9f8392471e05cbdba6",
+        "mods/picker/mod.json": "19412d150fb2eadebce6711342cdd04ab0e3ca76ab836186b0b3f87bc702bb3a",
+        "layouts/main.json": "6015c99f5f002fed1580fbfb9f6bcb167c152785a54bc595d800520319149608",
+        "settings.json": "803c3a77a17676e9ef299dde9775a25456d32fcc2e822e91131d2a817be23a61",
+        "keys.json": "f9db775e39308afd1bbf8b7c0f0fee6738638eee727d3a763584f0caaea6b7d2",
+        "mods/machine-add/main.js": "4d9df25528f3d2a4f6b8ef4259cb6bae893041fb5801bf74f00bd48d31daff4e",
+        "mods/machine-add/mod.json": "d6dcd0adaffaf2e4c8653564a92c29bbada679e97cdcf8666e1a619e7b819eeb",
+        "mods/worktree/main.js": "7340dbf6ea1fbae6f5c295a4610f4f9d249799c700103b07efdcca6eff26d2a7",
+        "mods/worktree/mod.json": "c885e1b002cd6d92254b141370f44c5beffa5a088e582c2da8a2869fa248d625"
+      }
+    },
+    "provenance": {
+      "0.1.14": {
+        "version": "0.1.14",
+        "executableSha256": "66c0054a1df8ccf4b4dc9d13f5c780c89453aaff02860a3ec01a4859780a5ae2",
+        "verifiedEmbeddedStock": [
+          "mods/spaces/main.js",
+          "mods/agents/main.js",
+          "mods/workspace-chrome/main.js",
+          "mods/changes/main.js",
+          "mods/menu/main.js",
+          "mods/machine-add/main.js",
+          "mods/worktree/main.js"
+        ]
+      },
+      "0.1.15": {
+        "version": "0.1.15",
+        "executableSha256": "ec5284289742710f3c247b4e8f4148c906671cdac9da33a00e8ffbe02846ae1b",
+        "verifiedEmbeddedStock": [
+          "mods/spaces/main.js",
+          "mods/agents/main.js",
+          "mods/tabs/main.js",
+          "mods/pane/main.js",
+          "mods/changes/main.js",
+          "mods/new-menu/main.js",
+          "mods/picker/main.js",
+          "mods/machine-add/main.js",
+          "mods/worktree/main.js"
+        ]
+      },
+      "0.1.16": {
+        "version": "0.1.16",
+        "executableSha256": "c78e454556f33c2240a0be366fd4e5b183f092286500acd9ac861c29bffa058e",
+        "verifiedEmbeddedStock": [
+          "mods/spaces/main.js",
+          "mods/agents/main.js",
+          "mods/tabs/main.js",
+          "mods/machine-add/main.js",
+          "mods/worktree/main.js"
+        ]
+      }
+    },
+    "patches": [
+      {
+        "id": "palette",
+        "target": "frame/palette",
+        "main": "src/integration/native-patches/palette/main.js",
+        "mains": [
+          "src/integration/native-patches/palette/main.js",
+          "src/integration/native-patches/palette/main-0.1.17.js",
+          "src/integration/native-patches/palette/main-0.1.18.js"
+        ],
+        "originals": [
+          {
+            "file": "src/integration/native-patches/palette/original.js",
+            "sha256": "0f2101ea5a8524d6a3a69e99963fc0e1285b8bb8a303d283f9d92b7887eb7906",
+            "bytes": 14890,
+            "main": "src/integration/native-patches/palette/main.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-windows.js",
+            "sha256": "2c6f0a9105375bfb92bdb3057c24075941d10cc1c13e013663b959a7bda2a067",
+            "bytes": 15211,
+            "main": "src/integration/native-patches/palette/main.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-0.1.13.js",
+            "sha256": "031c431efc08c43d09385a7ab40daccacd5bd64f14e74fa400d322051ab46541",
+            "bytes": 14688,
+            "main": "src/integration/native-patches/palette/main.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-0.1.17.js",
+            "sha256": "9efc4b79498ffead87af4bab963ba51c62de1accb10e5a9cefb05ba546e37c0c",
+            "bytes": 15345,
+            "main": "src/integration/native-patches/palette/main-0.1.17.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-0.1.17-windows.js",
+            "sha256": "bd625652992f7a35b776d3e42d0ca269a234014780ad658570447dd84061098f",
+            "bytes": 15674,
+            "main": "src/integration/native-patches/palette/main-0.1.17.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-0.1.18.js",
+            "sha256": "f8cbfb955ab3ef4474012dbb7103a7b8c5260c9c6ccde96aea6952a4980124dc",
+            "bytes": 19238,
+            "main": "src/integration/native-patches/palette/main-0.1.18.js"
+          },
+          {
+            "file": "src/integration/native-patches/palette/original-0.1.18-windows.js",
+            "sha256": "885bf88b82d43324fd29031eebc1427ee32a7329530fcd7c7039ebcfa883e06a",
+            "bytes": 19670,
+            "main": "src/integration/native-patches/palette/main-0.1.18.js"
+          }
+        ],
+        "provenance": {
+          "file": "src/integration/native-patches/palette/provenance.json",
+          "sha256": "1d6456fa59374fa389d7dd1b67191d63a511916b1f19b2465c3d255deb5235eb",
+          "data": {
+            "repository": "herdrdev/herdr-app",
+            "source": "defaults/frame/palette/main.js",
+            "releases": [
+              {
+                "tag": "v0.1.13",
+                "commit": "93b097f6e29fcb2d90a30dea2f03ce4e5dee7981"
+              },
+              {
+                "tag": "v0.1.16",
+                "commit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f"
+              },
+              {
+                "tag": "v0.1.17",
+                "commit": "a751b75b0418bf13950f7627d122bb934ac2c46c"
+              },
+              {
+                "tag": "v0.1.18",
+                "commit": "9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c"
+              }
+            ],
+            "originals": [
+              {
+                "file": "original-0.1.13.js",
+                "release": "v0.1.13",
+                "format": "LF",
+                "bytes": 14688,
+                "sha256": "031c431efc08c43d09385a7ab40daccacd5bd64f14e74fa400d322051ab46541",
+                "evidence": "Unmodified pinned release Git blob; corrects only the prior snapshot's facade import."
+              },
+              {
+                "file": "original.js",
+                "release": "v0.1.16",
+                "format": "LF",
+                "bytes": 14890,
+                "sha256": "0f2101ea5a8524d6a3a69e99963fc0e1285b8bb8a303d283f9d92b7887eb7906",
+                "evidence": "Unmodified pinned release Git blob."
+              },
+              {
+                "file": "original-windows.js",
+                "release": "v0.1.16",
+                "format": "CRLF",
+                "bytes": 15211,
+                "sha256": "2c6f0a9105375bfb92bdb3057c24075941d10cc1c13e013663b959a7bda2a067",
+                "evidence": "Pinned release source rendered with the reviewed Windows CRLF embedding format; no installed v0.1.16 binary comparison claimed."
+              },
+              {
+                "file": "original-0.1.17.js",
+                "release": "v0.1.17",
+                "format": "LF",
+                "bytes": 15345,
+                "sha256": "9efc4b79498ffead87af4bab963ba51c62de1accb10e5a9cefb05ba546e37c0c",
+                "evidence": "Unmodified pinned release Git blob."
+              },
+              {
+                "file": "original-0.1.17-windows.js",
+                "release": "v0.1.17",
+                "format": "CRLF",
+                "bytes": 15674,
+                "sha256": "bd625652992f7a35b776d3e42d0ca269a234014780ad658570447dd84061098f",
+                "evidence": "Raw embedded frame/palette source from installed Windows v0.1.17; equals pinned release source with CRLF newlines."
+              },
+              {
+                "file": "original-0.1.18.js",
+                "release": "v0.1.18",
+                "format": "LF",
+                "bytes": 19238,
+                "sha256": "f8cbfb955ab3ef4474012dbb7103a7b8c5260c9c6ccde96aea6952a4980124dc",
+                "evidence": "Unmodified pinned release Git blob, decoded from the GitHub contents API."
+              },
+              {
+                "file": "original-0.1.18-windows.js",
+                "release": "v0.1.18",
+                "format": "CRLF",
+                "bytes": 19670,
+                "sha256": "885bf88b82d43324fd29031eebc1427ee32a7329530fcd7c7039ebcfa883e06a",
+                "evidence": "Raw embedded frame/palette source from installed Windows v0.1.18; equals pinned release source with CRLF newlines and installed stock frame bytes."
+              }
+            ],
+            "installedVerification": {
+              "release": "v0.1.18",
+              "executableSha256": "cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c",
+              "original": "original-0.1.18-windows.js",
+              "offset": 43604202,
+              "method": "Read-only unique palette/main.js through palette/mod.json embedded delimiters (end 43623872); installed frame main also equals this stock. Windows FileVersion and ProductVersion both 0.1.18."
+            },
+            "previousInstalledVerifications": [
+              {
+                "release": "v0.1.17",
+                "executableSha256": "75527414eb23a95c9f0a15e88a17996223f12cc9b18d0b87c4726cc64e6c1ac2",
+                "original": "original-0.1.17-windows.js",
+                "offset": 39661812,
+                "method": "Read-only unique palette/main.js through palette/mod.json embedded delimiters; installed frame main also equals this stock."
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "feedback",
+        "target": "frame/feedback",
+        "main": "src/integration/native-patches/feedback/main.js",
+        "mains": [
+          "src/integration/native-patches/feedback/main.js"
+        ],
+        "originals": [
+          {
+            "file": "src/integration/native-patches/feedback/original.js",
+            "sha256": "29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b",
+            "bytes": 6383,
+            "main": "src/integration/native-patches/feedback/main.js"
+          },
+          {
+            "file": "src/integration/native-patches/feedback/original-windows.js",
+            "sha256": "cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659",
+            "bytes": 6497,
+            "main": "src/integration/native-patches/feedback/main.js"
+          }
+        ],
+        "provenance": {
+          "file": "src/integration/native-patches/feedback/provenance.json",
+          "sha256": "29580c96ce193def06740544928d0493273d28d74a7c5eab4b93ea1d1474e76b",
+          "data": {
+            "repository": "herdrdev/herdr-app",
+            "source": "defaults/frame/feedback/main.js",
+            "releases": [
+              {
+                "tag": "v0.1.16",
+                "commit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f"
+              },
+              {
+                "tag": "v0.1.17",
+                "commit": "a751b75b0418bf13950f7627d122bb934ac2c46c"
+              }
+            ],
+            "originals": [
+              {
+                "file": "original.js",
+                "format": "LF",
+                "bytes": 6383,
+                "sha256": "29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b",
+                "evidence": "Byte-identical Git blobs at both pinned release commits."
+              },
+              {
+                "file": "original-windows.js",
+                "format": "CRLF",
+                "bytes": 6497,
+                "sha256": "cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659",
+                "evidence": "Raw embedded frame/feedback source from installed Windows v0.1.17; equals pinned release source with CRLF newlines."
+              }
+            ],
+            "installedVerification": {
+              "release": "v0.1.17",
+              "executableSha256": "75527414eb23a95c9f0a15e88a17996223f12cc9b18d0b87c4726cc64e6c1ac2",
+              "original": "original-windows.js",
+              "offset": 39654943,
+              "method": "Read-only unique feedback/main.js through feedback/mod.json embedded delimiters; no live patched frame used as stock."
+            }
+          }
+        }
+      }
+    ]
+  },
+  "steps": [
+    {
+      "name": "candidate-compatibility",
+      "operation": "Credential-free evaluated-checkout compatibility snapshot",
+      "requires": [],
+      "status": "passed",
+      "detail": "Validated evaluated-checkout API/command adapters and document profiles; trusted baseline facts recorded separately.",
+      "evidence": "logs/candidate-compatibility.txt"
+    },
+    {
+      "name": "app-feed",
+      "operation": "GET releases.herdr.dev/app/latest.json",
+      "requires": [],
+      "status": "passed",
+      "detail": "Selected 0.1.21; latest feed describes 0.1.21; feed SHA-256 fb2c3231700230fcb39cdab77f7ebae17eb1195752cd01652faa2105838486bc",
+      "evidence": "logs/app-feed.txt"
+    },
+    {
+      "name": "app-source",
+      "operation": "Resolve immutable tag, complete tree and reviewed source hashes",
+      "requires": [
+        "app-feed"
+      ],
+      "status": "passed",
+      "detail": "4e6c8b3b3a146925aeae9069d4c06d328c2c44a1; 741 changed paths; inspect app-tree-changes.json for dependency/mode/submodule scope gaps.",
+      "evidence": "logs/app-source.txt"
+    },
+    {
+      "name": "app-documents",
+      "operation": "Pinned document/CAS/routing/persistence source diff",
+      "requires": [
+        "app-source",
+        "candidate-compatibility"
+      ],
+      "status": "failed",
+      "detail": "needs-review; scoped source diff available, runtime permission unchanged.",
+      "evidence": "logs/app-documents.txt"
+    },
+    {
+      "name": "core-feed",
+      "operation": "GET releases.herdr.dev/core/latest.json",
+      "requires": [],
+      "status": "passed",
+      "detail": "Selected 0.1.23; latest feed describes 0.1.23; feed SHA-256 01fde1c8b51b43957576e9263e2aba409d49cd13377f9ee3d85aad76e05cbf69",
+      "evidence": "logs/core-feed.txt"
+    },
+    {
+      "name": "core-source",
+      "operation": "Resolve immutable tag, complete tree and reviewed source hashes",
+      "requires": [
+        "core-feed"
+      ],
+      "status": "passed",
+      "detail": "d21484342a1431b018f41e753b328ad049983649; 71 changed paths; inspect core-tree-changes.json for dependency/mode/submodule scope gaps.",
+      "evidence": "logs/core-source.txt"
+    },
+    {
+      "name": "core-documents",
+      "operation": "Pinned document/CAS/routing/persistence source diff",
+      "requires": [
+        "core-source",
+        "candidate-compatibility"
+      ],
+      "status": "failed",
+      "detail": "needs-review; scoped source diff available, runtime permission unchanged.",
+      "evidence": "logs/core-documents.txt"
+    },
+    {
+      "name": "reachability",
+      "operation": "Hosted no-write feed/tag/tree/blob/schema reachability",
+      "requires": [
+        "app-source",
+        "core-source"
+      ],
+      "status": "passed",
+      "detail": "Both feeds, immutable tags/trees, SDK, command source, all patched surfaces and Core schema reachable and hash-verified. No writes performed.",
+      "evidence": "logs/reachability.txt"
+    },
+    {
+      "name": "host-api",
+      "operation": "Static candidate SDK, command catalog, signatures and direct imports",
+      "requires": [
+        "app-source",
+        "candidate-compatibility"
+      ],
+      "status": "passed",
+      "detail": "Static capabilities present; 5 API/type changes, 0 command argument changes; catalog helper/validation change: false. See host-check.json and scoped hunks; live catalog not executed.",
+      "evidence": "logs/host-api.txt"
+    },
+    {
+      "name": "core-contract",
+      "operation": "Static Core OpenRPC methods and generation",
+      "requires": [
+        "core-source",
+        "candidate-compatibility"
+      ],
+      "status": "passed",
+      "detail": "Required source RPC names and selected-version feed generation present; runtime hello, CAS and persistence semantics still require review.",
+      "evidence": "logs/core-contract.txt"
+    },
+    {
+      "name": "patch-palette",
+      "operation": "Compare each registered original and stock-to-custom hunks",
+      "requires": [
+        "app-source"
+      ],
+      "status": "failed",
+      "detail": "0/7 reviewed originals exactly match. Stock palette loses Custom styling, Usage entry and close/settings routing.",
+      "evidence": "logs/patch-palette.txt"
+    },
+    {
+      "name": "patch-feedback",
+      "operation": "Compare each registered original and stock-to-custom hunks",
+      "requires": [
+        "app-source"
+      ],
+      "status": "passed",
+      "detail": "1/2 reviewed originals exactly match. Stock feedback loses Custom presentation; old owned patch may be retained, not refreshed or certified.",
+      "evidence": "logs/patch-feedback.txt"
+    },
+    {
+      "name": "baselines",
+      "operation": "Compare reviewed coverage and generate candidate-only source hashes",
+      "requires": [
+        "app-source"
+      ],
+      "status": "failed",
+      "detail": "stock baseline unreviewed; 73 prior source hashes changed; 1 unavailable paths; candidate-only hashes do not certify installed bytes.",
+      "evidence": "logs/baselines.txt"
+    },
+    {
+      "name": "native-binary",
+      "operation": "Installed binary provenance and native UI/continuity",
+      "requires": [],
+      "status": "skipped",
+      "detail": "No authorized disposable native host. Source/fixture success cannot certify embedded originals, native CAS durability, multi-client continuity or pixels.",
+      "evidence": "logs/native-binary.txt"
+    },
+    {
+      "name": "tab-move-audit",
+      "operation": "Existing complete App tree audit",
+      "requires": [
+        "app-source"
+      ],
+      "status": "passed",
+      "detail": "Pinned audit changed; advisory only, no runtime approval.",
+      "evidence": "logs/tab-move-audit.txt"
+    },
+    {
+      "name": "build",
+      "operation": "node --run build",
+      "requires": [],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/build.txt",
+      "exitCode": 0
+    },
+    {
+      "name": "tab-move-fixtures",
+      "operation": "node --experimental-vm-modules tests/tab-move.test.mjs",
+      "requires": [
+        "build"
+      ],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/tab-move-fixtures.txt",
+      "exitCode": 0
+    },
+    {
+      "name": "tab-move-menu",
+      "operation": "node --experimental-vm-modules tests/tab-move-ui.test.mjs",
+      "requires": [
+        "build"
+      ],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/tab-move-menu.txt",
+      "exitCode": 0
+    },
+    {
+      "name": "host-fixtures",
+      "operation": "node --experimental-vm-modules tests/host-gate.test.mjs",
+      "requires": [
+        "build"
+      ],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/host-fixtures.txt",
+      "exitCode": 0
+    },
+    {
+      "name": "patch-fixtures",
+      "operation": "node --experimental-vm-modules tests/frame-upgrade.test.mjs",
+      "requires": [
+        "build"
+      ],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/patch-fixtures.txt",
+      "exitCode": 0
+    },
+    {
+      "name": "test-ci",
+      "operation": "CI=true node --run test:ci",
+      "requires": [],
+      "status": "passed",
+      "detail": "exit 0",
+      "evidence": "logs/test-ci.txt",
+      "exitCode": 0
+    }
+  ],
+  "checks": {
+    "compatibility": {
+      "schema": "herdr-compatibility-facts-v1",
+      "host": {
+        "contract": {
+          "api": [
+            "agents",
+            "appHome",
+            "checking",
+            "closeOverlay",
+            "commands",
+            "exec",
+            "feedbackAttachImages",
+            "feedbackClearImages",
+            "feedbackPasteImage",
+            "feedbackPickImages",
+            "feedbackPreview",
+            "focused",
+            "fonts",
+            "hc",
+            "home",
+            "keys",
+            "knownAgents",
+            "layout",
+            "layouts",
+            "machines",
+            "nextCommand",
+            "notify",
+            "openOverlay",
+            "panes",
+            "playSound",
+            "props",
+            "readTextFile",
+            "run",
+            "sendFeedback",
+            "setAgentOrder",
+            "setShared",
+            "settings",
+            "shared",
+            "spaces",
+            "telemetry",
+            "terminals",
+            "theme",
+            "themes",
+            "updates",
+            "watchFolder",
+            "window",
+            "writeTextFile"
+          ],
+          "minimumVersion": "0.1.13",
+          "reviewedVersions": [
+            "0.1.13",
+            "0.1.14",
+            "0.1.15",
+            "0.1.16"
+          ]
+        },
+        "profiles": [
+          "0.1.13",
+          "0.1.14",
+          "0.1.15",
+          "0.1.16"
+        ],
+        "versions": {
+          "0.1.16": {
+            "api": {
+              "agents": [
+                "agents"
+              ],
+              "appHome": [
+                "appHome"
+              ],
+              "checking": [
+                "checking"
+              ],
+              "closeOverlay": [
+                "closeOverlay"
+              ],
+              "commands": [
+                "commands"
+              ],
+              "exec": [
+                "exec"
+              ],
+              "feedbackAttachImages": [
+                "feedbackAttachImages"
+              ],
+              "feedbackClearImages": [
+                "feedbackClearImages"
+              ],
+              "feedbackPasteImage": [
+                "feedbackPasteImage"
+              ],
+              "feedbackPickImages": [
+                "feedbackPickImages"
+              ],
+              "feedbackPreview": [
+                "feedbackPreview"
+              ],
+              "focused": [
+                "focused"
+              ],
+              "fonts": [
+                "fonts"
+              ],
+              "hc": [
+                "hc"
+              ],
+              "home": [
+                "home"
+              ],
+              "keys": [
+                "keys"
+              ],
+              "knownAgents": [
+                "knownAgents"
+              ],
+              "layout": [
+                "layout"
+              ],
+              "layouts": [
+                "layouts"
+              ],
+              "machines": [
+                "machines"
+              ],
+              "nextCommand": [
+                "nextCommand"
+              ],
+              "notify": [
+                "notify"
+              ],
+              "openOverlay": [
+                "openOverlay"
+              ],
+              "panes": [
+                "panes"
+              ],
+              "playSound": [
+                "playSound"
+              ],
+              "props": [
+                "props"
+              ],
+              "readTextFile": [
+                "readTextFile"
+              ],
+              "run": [
+                "run"
+              ],
+              "sendFeedback": [
+                "sendFeedback"
+              ],
+              "setAgentOrder": [
+                "setAgentOrder"
+              ],
+              "setShared": [
+                "setShared"
+              ],
+              "settings": [
+                "settings"
+              ],
+              "shared": [
+                "shared"
+              ],
+              "spaces": [
+                "spaces"
+              ],
+              "telemetry": [
+                "telemetry"
+              ],
+              "terminals": [
+                "terminals"
+              ],
+              "theme": [
+                "theme"
+              ],
+              "themes": [
+                "themes"
+              ],
+              "updates": [
+                "updates"
+              ],
+              "watchFolder": [
+                "watchFolder"
+              ],
+              "window": [
+                "window"
+              ],
+              "writeTextFile": [
+                "writeTextFile"
+              ]
+            },
+            "commands": {
+              "agent.focus": "agent.focus",
+              "agent.next": "agent.next",
+              "agent.prev": "agent.prev",
+              "app.check_updates": "app.check_updates",
+              "app.feedback": "app.feedback",
+              "app.help": "app.help",
+              "app.hide": "app.hide",
+              "app.hide_others": "app.hide_others",
+              "app.palette": "app.palette",
+              "app.quit": "app.quit",
+              "app.reset": "app.reset",
+              "app.settings": "app.settings",
+              "app.show_all": "app.show_all",
+              "app.theme": "app.theme",
+              "app.update": "app.update",
+              "app.update_core": "app.update_core",
+              "app.welcome": "app.welcome",
+              "app.whats_new": "app.whats_new",
+              "app.zoom_in": "app.zoom_in",
+              "app.zoom_out": "app.zoom_out",
+              "app.zoom_reset": "app.zoom_reset",
+              "layout.clone": "layout.clone",
+              "layout.hide": "layout.hide",
+              "layout.reset": "layout.reset",
+              "layout.resize": "layout.resize",
+              "layout.select": "layout.select",
+              "layout.set": "layout.set",
+              "layout.show": "layout.show",
+              "layout.switch": "layout.switch",
+              "layout.toggle": "layout.toggle",
+              "mod.clone": "mod.clone",
+              "mod.open": "mod.open",
+              "overlay.close": "overlay.close",
+              "pane.close": "pane.close",
+              "pane.focus": "pane.focus",
+              "pane.go": "pane.go",
+              "pane.split": "pane.split",
+              "pane.swap": "pane.swap",
+              "pane.zoom": "pane.zoom",
+              "space.close": "space.close",
+              "space.move": "space.move",
+              "space.new": "space.new",
+              "space.next": "space.next",
+              "space.prev": "space.prev",
+              "space.rename": "space.rename",
+              "space.select": "space.select",
+              "tab.close": "tab.close",
+              "tab.move": "tab.move",
+              "tab.new": "tab.new",
+              "tab.next": "tab.next",
+              "tab.prev": "tab.prev",
+              "tab.rename": "tab.rename",
+              "tab.select": "tab.select",
+              "tab.settle": "tab.settle",
+              "tab.unsettle": "tab.unsettle",
+              "terminal.copy": "terminal.copy",
+              "terminal.keep": "terminal.keep",
+              "terminal.kill": "terminal.kill",
+              "terminal.open": "terminal.open",
+              "terminal.park": "terminal.park",
+              "terminal.paste": "terminal.paste",
+              "terminal.peek": "terminal.peek",
+              "terminal.pin": "terminal.pin",
+              "terminal.right_click": "terminal.right_click",
+              "terminal.show": "terminal.show",
+              "window.close": "window.close",
+              "window.maximize": "window.maximize",
+              "window.minimize": "window.minimize"
+            },
+            "versionStatus": {
+              "supported": true,
+              "minimum": "0.1.13",
+              "lastReviewed": "0.1.16",
+              "reason": null,
+              "advisory": null
+            },
+            "reviewed": true
+          },
+          "0.1.21": {
+            "api": {
+              "agents": [
+                "agents"
+              ],
+              "appHome": [
+                "appHome"
+              ],
+              "checking": [
+                "checking"
+              ],
+              "closeOverlay": [
+                "closeOverlay"
+              ],
+              "commands": [
+                "commands"
+              ],
+              "exec": [
+                "exec"
+              ],
+              "feedbackAttachImages": [
+                "feedbackAttachImages"
+              ],
+              "feedbackClearImages": [
+                "feedbackClearImages"
+              ],
+              "feedbackPasteImage": [
+                "feedbackPasteImage"
+              ],
+              "feedbackPickImages": [
+                "feedbackPickImages"
+              ],
+              "feedbackPreview": [
+                "feedbackPreview"
+              ],
+              "focused": [
+                "focused"
+              ],
+              "fonts": [
+                "fonts"
+              ],
+              "hc": [
+                "hc"
+              ],
+              "home": [
+                "home"
+              ],
+              "keys": [
+                "keys"
+              ],
+              "knownAgents": [
+                "knownAgents"
+              ],
+              "layout": [
+                "layout"
+              ],
+              "layouts": [
+                "layouts"
+              ],
+              "machines": [
+                "machines"
+              ],
+              "nextCommand": [
+                "nextCommand"
+              ],
+              "notify": [
+                "notify"
+              ],
+              "openOverlay": [
+                "openOverlay"
+              ],
+              "panes": [
+                "panes"
+              ],
+              "playSound": [
+                "playSound"
+              ],
+              "props": [
+                "props"
+              ],
+              "readTextFile": [
+                "readTextFile"
+              ],
+              "run": [
+                "run"
+              ],
+              "sendFeedback": [
+                "sendFeedback"
+              ],
+              "setAgentOrder": [
+                "setAgentOrder"
+              ],
+              "setShared": [
+                "setShared"
+              ],
+              "settings": [
+                "settings"
+              ],
+              "shared": [
+                "shared"
+              ],
+              "spaces": [
+                "spaces"
+              ],
+              "telemetry": [
+                "telemetry"
+              ],
+              "terminals": [
+                "terminals"
+              ],
+              "theme": [
+                "theme"
+              ],
+              "themes": [
+                "themes"
+              ],
+              "updates": [
+                "updates"
+              ],
+              "watchFolder": [
+                "watchFolder"
+              ],
+              "window": [
+                "window"
+              ],
+              "writeTextFile": [
+                "writeTextFile"
+              ]
+            },
+            "commands": {
+              "agent.focus": "agent.focus",
+              "agent.next": "agent.next",
+              "agent.prev": "agent.prev",
+              "app.check_updates": "app.check_updates",
+              "app.feedback": "app.feedback",
+              "app.help": "app.help",
+              "app.hide": "app.hide",
+              "app.hide_others": "app.hide_others",
+              "app.palette": "app.palette",
+              "app.quit": "app.quit",
+              "app.reset": "app.reset",
+              "app.settings": "app.settings",
+              "app.show_all": "app.show_all",
+              "app.theme": "app.theme",
+              "app.update": "app.update",
+              "app.update_core": "app.update_core",
+              "app.welcome": "app.welcome",
+              "app.whats_new": "app.whats_new",
+              "app.zoom_in": "app.zoom_in",
+              "app.zoom_out": "app.zoom_out",
+              "app.zoom_reset": "app.zoom_reset",
+              "layout.clone": "layout.clone",
+              "layout.hide": "layout.hide",
+              "layout.reset": "layout.reset",
+              "layout.resize": "layout.resize",
+              "layout.select": "layout.select",
+              "layout.set": "layout.set",
+              "layout.show": "layout.show",
+              "layout.switch": "layout.switch",
+              "layout.toggle": "layout.toggle",
+              "mod.clone": "mod.clone",
+              "mod.open": "mod.open",
+              "overlay.close": "overlay.close",
+              "pane.close": "pane.close",
+              "pane.focus": "pane.focus",
+              "pane.go": "pane.go",
+              "pane.split": "pane.split",
+              "pane.swap": "pane.swap",
+              "pane.zoom": "pane.zoom",
+              "space.close": "space.close",
+              "space.move": "space.move",
+              "space.new": "space.new",
+              "space.next": "space.next",
+              "space.prev": "space.prev",
+              "space.rename": "space.rename",
+              "space.select": "space.select",
+              "tab.close": "tab.close",
+              "tab.move": "tab.move",
+              "tab.new": "tab.new",
+              "tab.next": "tab.next",
+              "tab.prev": "tab.prev",
+              "tab.rename": "tab.rename",
+              "tab.select": "tab.select",
+              "tab.settle": "tab.settle",
+              "tab.unsettle": "tab.unsettle",
+              "terminal.copy": "terminal.copy",
+              "terminal.keep": "terminal.keep",
+              "terminal.kill": "terminal.kill",
+              "terminal.open": "terminal.open",
+              "terminal.park": "terminal.park",
+              "terminal.paste": "terminal.paste",
+              "terminal.peek": "terminal.peek",
+              "terminal.pin": "terminal.pin",
+              "terminal.right_click": "terminal.right_click",
+              "terminal.show": "terminal.show",
+              "window.close": "window.close",
+              "window.maximize": "window.maximize",
+              "window.minimize": "window.minimize"
+            },
+            "versionStatus": {
+              "supported": true,
+              "minimum": "0.1.13",
+              "lastReviewed": "0.1.16",
+              "reason": null,
+              "advisory": "Herdr 0.1.21 is newer than last reviewed 0.1.16; required capabilities checked, native patches reviewed separately."
+            },
+            "reviewed": false
+          }
+        }
+      },
+      "documents": {
+        "app": [
+          "0.1.15",
+          "0.1.16"
+        ],
+        "core": [
+          "0.1.19",
+          "0.1.21",
+          "0.1.22"
+        ],
+        "generation": 1
+      },
+      "sources": {
+        "src/integration/herdr/compatibility.js": "13355af39bd22e5776454cc275689091f75f2f45eca23f84742acb3b22e5af4a",
+        "src/integration/herdr/documents/tab-move-v1.cjs": "04efd89b8c98f2e899d28a4b7216eff8ad3336391d05ded1225b4f0e098f8978"
+      }
+    },
+    "appDocuments": {
+      "reviewed": false,
+      "diffs": [
+        "diffs/app-src-mirror.rs.diff",
+        "diffs/app-src-mirror_sync.rs.diff",
+        "diffs/app-src-layout.rs.diff",
+        "diffs/app-src-model.rs.diff",
+        "diffs/app-src-window.rs.diff"
+      ]
+    },
+    "coreDocuments": {
+      "reviewed": false,
+      "diffs": [
+        "diffs/core-crates-herdr-core-src-api.rs.diff",
+        "diffs/core-crates-herdr-core-src-api-doc.rs.diff",
+        "diffs/core-crates-herdr-core-src-api-types.rs.diff",
+        "diffs/core-crates-herdr-core-src-events.rs.diff",
+        "diffs/core-crates-herdr-core-src-remote.rs.diff",
+        "diffs/core-crates-herdr-core-src-remote-run.rs.diff",
+        "diffs/core-crates-herdr-core-src-runtime.rs.diff",
+        "diffs/core-crates-herdr-core-src-runtime-persistence.rs.diff",
+        "diffs/core-crates-herdr-core-src-paths.rs.diff",
+        "diffs/core-crates-herdr-core-src-server.rs.diff",
+        "diffs/core-crates-herdr-core-src-cli.rs.diff",
+        "diffs/core-crates-herdr-core-src-platform-windows.rs.diff",
+        "diffs/core-schema-hc.openrpc.json.diff"
+      ]
+    },
+    "host": {
+      "ok": true,
+      "version": "0.1.21",
+      "reviewed": false,
+      "versionStatus": {
+        "supported": true,
+        "minimum": "0.1.13",
+        "lastReviewed": "0.1.16",
+        "reason": null,
+        "advisory": "Herdr 0.1.21 is newer than last reviewed 0.1.16; required capabilities checked, native patches reviewed separately."
+      },
+      "missingApi": [],
+      "missingCommands": [],
+      "directImports": []
+    },
+    "apiDelta": [
+      {
+        "name": "AgentInfo",
+        "before": "export interface AgentInfo {\n  address: string;\n  pane: string;\n  space: string;\n  space_name: string;\n  tab: string;\n  tab_index: number;\n  tab_name: string;\n  \n  status: Status;\n  \n  app: string | null;\n  program: Program;\n  \n  title: string;\n  \n  seq: number;\n  \n  pinned: boolean;\n  focused: boolean;\n}",
+        "after": "export interface AgentInfo {\n  address: string;\n  pane: string;\n  space: string;\n  space_name: string;\n  tab: string;\n  tab_index: number;\n  tab_name: string;\n  \n  status: Status;\n  \n  since: number | null;\n  \n  app: string | null;\n  program: Program;\n  \n  title: string;\n  \n  pane_name: string | null;\n  \n  seq: number;\n  \n  pinned: boolean;\n  focused: boolean;\n}"
+      },
+      {
+        "name": "OverlaySpec",
+        "before": "export interface OverlaySpec {\n  \n  mod?: string;\n  props?: Record<string, unknown>;\n  \n  layout?: unknown;\n  \n  kind?: \"dialog\" | \"popup\" | \"window\";\n  \n  modal?: boolean;\n  \n  frame?: \"none\";\n  \n  key?: string;\n  \n  keep?: boolean;\n  \n  width?: number;\n  height?: number;\n  at?: \"pointer\" | { x: number; y: number };\n}",
+        "after": "export interface OverlaySpec {\n  \n  mod?: string;\n  props?: Record<string, unknown>;\n  \n  layout?: unknown;\n  \n  kind?: \"dialog\" | \"popup\" | \"window\";\n  \n  modal?: boolean;\n  \n  frame?: \"none\";\n  \n  key?: string;\n  \n  keep?: boolean;\n  \n  width?: number;\n  height?: number;\n  \n  at?: \"pointer\" | { x: number; y: number };\n}"
+      },
+      {
+        "name": "PaneInfo",
+        "before": "export interface PaneInfo {\n  pane: string;\n  \n  terminal: string | null;\n  mod?: string;\n  tab: string;\n  \n  title: string;\n  \n  cwd: string | null;\n  branch: string | null;\n  \n  status: Status | null;\n  app: string | null;\n  program: Program;\n  focused: boolean;\n  zoomed: boolean;\n  \n  movable: boolean;\n  \n  scroll?: PaneScroll | null;\n}",
+        "after": "export interface PaneInfo {\n  pane: string;\n  \n  terminal: string | null;\n  mod?: string;\n  tab: string;\n  \n  title: string;\n  \n  name: string | null;\n  \n  cwd: string | null;\n  branch: string | null;\n  \n  status: Status | null;\n  app: string | null;\n  program: Program;\n  focused: boolean;\n  zoomed: boolean;\n  \n  movable: boolean;\n  \n  scroll?: PaneScroll | null;\n  \n  program_background: string | null;\n}"
+      },
+      {
+        "name": "updates",
+        "before": "export function updates(): {\n  app: { version: string; ready: string | null; updates: boolean };\n  notes: { version: string; date: string; items: { headline: string; detail: string; fixed: boolean; media: { path: string; width: number; height: number }[] }[]; spotlight: boolean }[];\n  core: { version: string | null; managed: string | null; ready: string | null; updating: boolean; error: string | null };\n  checked: number | null;\n  checks: boolean;\n  checking: boolean;\n};",
+        "after": "export function updates(): {\n  app: { version: string; available: string | null; ready: string | null; updates: boolean; downloading: boolean; error: string | null };\n  notes: { version: string; date: string; items: { headline: string; detail: string; fixed: boolean; media: { path: string; width: number; height: number }[] }[]; spotlight: boolean }[];\n  core: { version: string | null; managed: string | null; ready: string | null; updating: boolean; error: string | null };\n  mode: \"auto\" | \"notify\" | \"off\";\n  off_because: \"HERDR_APP_NO_UPDATE\" | null;\n  checked: number | null;\n  check_failed: boolean;\n  checks: boolean;\n  checking: boolean;\n};"
+      },
+      {
+        "name": "window",
+        "before": "export function window(): {\n  platform: \"linux\" | \"macos\" | \"windows\";\n  titlebar: \"system\" | \"none\";\n  buttons: boolean;\n  maximized: boolean;\n  fullscreen: boolean;\n  active: boolean;\n};",
+        "after": "export function window(): {\n  platform: \"linux\" | \"macos\" | \"windows\";\n  titlebar: \"system\" | \"none\";\n  buttons: boolean;\n  maximized: boolean;\n  fullscreen: boolean;\n  active: boolean;\n  visible: boolean;\n} | null;"
+      }
+    ],
+    "commandDelta": [],
+    "commandSupportChanged": false,
+    "consumers": {
+      "agents": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/spaces/main.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/a1-colors/plugin.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space-state.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/linked-hover.js",
+        "src/plugins/git/mod/panel-input.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/usage/store.js",
+        "src/shared/link-hover.js",
+        "src/shared/profiles.js",
+        "src/ui/close-space.js"
+      ],
+      "appHome": [
+        "src/features/confirm/main.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/plugins/git/mod/notices.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/usage/store.js",
+        "src/shared/customization-updates.js",
+        "src/shared/profiles.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js",
+        "src/ui/look.js"
+      ],
+      "checking": [
+        "src/features/copy-toast/main.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/plugins-update-row.js",
+        "src/features/settings/update-check-feedback.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/notices.js",
+        "src/plugins/git/mod/pull-details-model.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/git/mod/webhooks.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/store.js",
+        "src/shared/customization-update-model.js",
+        "src/shared/customization-updates.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/profiles.js",
+        "src/shared/update-check-state.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js"
+      ],
+      "closeOverlay": [
+        "src/features/confirm/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/panel-switch.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/usage/mod/main.js"
+      ],
+      "commands": [
+        "src/features/new-menu/panel-switch.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/launch-color.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/files/mod/delete-entry.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/monitor-policy.js",
+        "src/plugins/git/plugin.js",
+        "src/shared/file-header.js",
+        "src/shared/profiles.js",
+        "src/shared/space-actions.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-check-state.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-links.js",
+        "src/ui/close-space.js"
+      ],
+      "exec": [
+        "src/features/confirm/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/permissions.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-admission.js",
+        "src/integration/herdr/exec-clock.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/model-choices.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/delete-entry.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/ci-footer.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/notices.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-details-model.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/repository-pages.js",
+        "src/plugins/git/mod/selection-controller.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/node-requirement.js",
+        "src/plugins/usage/store.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/customization-update-model.js",
+        "src/shared/customization-updates.js",
+        "src/shared/native-update-model.js",
+        "src/shared/panel-context.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/profiles.js",
+        "src/shared/settings-requests.js",
+        "src/shared/space-actions.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/ui/directory.js",
+        "src/ui/loading-line.js"
+      ],
+      "feedbackAttachImages": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "feedbackClearImages": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "feedbackPasteImage": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "feedbackPickImages": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "feedbackPreview": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "focused": [
+        "src/features/agents/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/workspace-status/location.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/location.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/enrollment-picker.js",
+        "src/plugins/git/mod/location.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/usage/mod/accounts.js",
+        "src/shared/panel-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/ui/close-space.js",
+        "src/ui/directory.js",
+        "src/ui/settings-kit.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "fonts": [
+        "src/features/settings/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js"
+      ],
+      "hc": [
+        "src/features/machine-add/main.js",
+        "src/features/pane/main.js",
+        "src/features/settings/main.js",
+        "src/features/spaces/main.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-admission.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-command.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/selection-controller.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/monitor-policy.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/file-icons.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/settings-requests.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/update-progress.js"
+      ],
+      "home": [
+        "src/features/machine-add/main.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/pane/main.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/preview-link.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/terminal-labels.js",
+        "src/plugins/crew/fleet-command.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/project-kind-set.js",
+        "src/plugins/crew/project-kinds.js",
+        "src/plugins/crew/worker-space-command.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/disclosure-controller.js",
+        "src/plugins/git/mod/linked-hover.js",
+        "src/plugins/git/mod/task-reveal.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/git/relay-config.js",
+        "src/shared/customization-updates.js",
+        "src/shared/panel-context.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/update-owner.js",
+        "src/ui/directory.js",
+        "src/ui/reorder.js"
+      ],
+      "keys": [
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/main.js",
+        "src/features/settings/model-editors.js",
+        "src/features/settings/model-lists.js",
+        "src/features/settings/palette.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profile-drag.js",
+        "src/features/settings/terminal-drag.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/plugins/a1-colors/palette.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/models-draft.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/ci-history.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/disclosure-controller.js",
+        "src/plugins/git/mod/enrollment-picker.js",
+        "src/plugins/git/mod/entry-projection.js",
+        "src/plugins/git/mod/presentations.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/row-presentation.js",
+        "src/plugins/git/mod/selection-controller.js",
+        "src/plugins/git/mod/snapshot-values.js",
+        "src/plugins/git/mod/task-reveal.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/git/relay-worker.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/model.js",
+        "src/plugins/usage/store.js",
+        "src/shared/content-empty.js",
+        "src/shared/file-header.js",
+        "src/shared/fleet-display.js",
+        "src/shared/panel-state.js",
+        "src/shared/profiles.js",
+        "src/shared/space-color-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js",
+        "src/shared/workspace-links.js",
+        "src/ui/choice-menu.js",
+        "src/ui/directory.js",
+        "src/ui/panel-kit.js",
+        "src/ui/reorder.js",
+        "src/ui/settings-kit.js",
+        "src/ui/space-rename.js",
+        "src/ui/status-reveal.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "knownAgents": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-admission.js",
+        "src/integration/herdr/host.js",
+        "src/shared/profiles.js"
+      ],
+      "layout": [
+        "src/features/agents/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/panel-switch.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/model-editors.js",
+        "src/features/settings/model-lists.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/spaces-ui.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/profile-warm.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/identity.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/coordinator-sync.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/ordinary-list-view.js",
+        "src/plugins/git/mod/ordinary-scroll.js",
+        "src/plugins/git/mod/painted-layout.js",
+        "src/plugins/git/mod/panel-input.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pin-swap.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pull-selection.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/row-presentation.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/task-reveal.js",
+        "src/plugins/git/mod/task-turns.js",
+        "src/plugins/git/mod/view-shared.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/sidebar.js",
+        "src/plugins/usage/store.js",
+        "src/shared/content-empty.js",
+        "src/shared/link-hover.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/space-actions.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/shared/workspace-keys.js",
+        "src/ui/choice-menu.js",
+        "src/ui/look.js",
+        "src/ui/machine-picker.js",
+        "src/ui/modal-layout.js",
+        "src/ui/settings-kit.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "layouts": [
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/git/mod/row-presentation.js",
+        "src/plugins/git/plugin.js",
+        "src/shared/content-empty.js"
+      ],
+      "machines": [
+        "src/features/agents/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/picker/main.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-update-row.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/profile-warm.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/coordinator-sync.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/view-shared.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/model.js",
+        "src/plugins/usage/store.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/content-empty.js",
+        "src/shared/customization-update-model.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/space-actions.js",
+        "src/shared/space-color-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/ui/machine-picker.js",
+        "src/ui/settings-sections.js",
+        "src/ui/ui.js"
+      ],
+      "nextCommand": [
+        "src/features/space-start/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/shared/tab-moves.js"
+      ],
+      "notify": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/menu/space-colors.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/panel-switch.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/color-picker.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/model-editors.js",
+        "src/features/settings/model-lists.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profile-drag.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/sidebar-ui.js",
+        "src/features/settings/spaces-ui.js",
+        "src/features/settings/terminal-drag.js",
+        "src/features/settings/terminal-shell-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/settings/update-check-feedback.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/disclosure-controller.js",
+        "src/plugins/git/mod/enrollment-picker.js",
+        "src/plugins/git/mod/frame-recovery.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/notices.js",
+        "src/plugins/git/mod/ordinary-list-view.js",
+        "src/plugins/git/mod/ordinary-scroll.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pin-swap.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/related-agent.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/mod/repository-pages.js",
+        "src/plugins/git/mod/selection-controller.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/task-turns.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/mod/webhooks.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/store.js",
+        "src/shared/customization-updates.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/space-creation-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/ui/close-space.js",
+        "src/ui/loading-line.js",
+        "src/ui/panel-kit.js",
+        "src/ui/panel-pin.js",
+        "src/ui/reorder.js",
+        "src/ui/settings-back.js",
+        "src/ui/settings-kit.js",
+        "src/ui/sidebar-scroll.js",
+        "src/ui/space-rename.js",
+        "src/ui/status-reveal.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "openOverlay": [
+        "src/features/agents/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/palette/main.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/usage/mod/main.js",
+        "src/ui/close-space.js",
+        "src/ui/settings-dialog.js"
+      ],
+      "panes": [
+        "src/features/agents/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-status/location.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/files/mod/location.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/files/viewers.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/location.js",
+        "src/shared/file-header.js",
+        "src/shared/panel-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/ui/close-space.js",
+        "src/ui/directory.js"
+      ],
+      "playSound": [
+        "src/features/settings/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js"
+      ],
+      "props": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/palette/main.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-clock.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/sidebar.js",
+        "src/shared/space-lifecycle.js",
+        "src/ui/close-space.js",
+        "src/ui/settings-dialog.js",
+        "src/ui/sidebar-title.js",
+        "src/ui/ui.js"
+      ],
+      "readTextFile": [
+        "src/features/machine-add/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/features/space-start/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-admission.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/usage/store.js",
+        "src/shared/profiles.js",
+        "src/shared/workspace-keys.js",
+        "src/ui/directory.js",
+        "src/ui/look.js"
+      ],
+      "run": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/model-editors.js",
+        "src/features/settings/model-lists.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/spaces-ui.js",
+        "src/features/settings/terminal-shell-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/main.js",
+        "src/features/workspace-status/preview-link.js",
+        "src/features/worktree/main.js",
+        "src/integration/agent-context/providers/a1.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/exec-admission.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/model-choices.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space-state.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/delete-entry.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/files/viewers.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/added-repositories.js",
+        "src/plugins/git/ci-delivery.js",
+        "src/plugins/git/ci-evidence.js",
+        "src/plugins/git/ci-message.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/notices.js",
+        "src/plugins/git/mod/ordinary-list-view.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pin-swap.js",
+        "src/plugins/git/mod/pull-details-model.js",
+        "src/plugins/git/mod/pull-details-store.js",
+        "src/plugins/git/mod/pull-details-view.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/related-agent.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/mod/selection-controller.js",
+        "src/plugins/git/mod/task-turns.js",
+        "src/plugins/git/mod/webhooks.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/plugins/git/monitor-policy.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/git/notice-state.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/git/relay-config.js",
+        "src/plugins/git/relay-notice.js",
+        "src/plugins/git/relay-state.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/mod/settings-page.js",
+        "src/plugins/usage/model.js",
+        "src/plugins/usage/sidebar.js",
+        "src/plugins/usage/store.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/content-empty.js",
+        "src/shared/customization-update-model.js",
+        "src/shared/customization-updates.js",
+        "src/shared/native-update-model.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/profile-actions.js",
+        "src/shared/profiles.js",
+        "src/shared/settings-requests.js",
+        "src/shared/space-actions.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/shared/update-progress.js",
+        "src/ui/close-space.js",
+        "src/ui/directory.js",
+        "src/ui/look.js",
+        "src/ui/machine-picker.js",
+        "src/ui/panel-kit.js",
+        "src/ui/reorder.js",
+        "src/ui/settings-kit.js",
+        "src/ui/space-rename.js",
+        "src/ui/status-reveal.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "sendFeedback": [
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "setAgentOrder": [
+        "src/features/agents/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js"
+      ],
+      "setShared": [
+        "src/features/agents/main.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/plugins/a1-colors/state.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/git/added-repositories.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/webhooks.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/notice-state.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/accounts.js",
+        "src/plugins/usage/plugin.js",
+        "src/plugins/usage/sidebar.js",
+        "src/plugins/usage/store.js",
+        "src/shared/customization-updates.js",
+        "src/shared/fleet-display.js",
+        "src/shared/link-hover.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/preview-font.js",
+        "src/shared/profile-actions.js",
+        "src/shared/profiles.js",
+        "src/shared/space-color-state.js",
+        "src/shared/space-creation-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/space-preferences.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/ui/directory.js",
+        "src/ui/look.js",
+        "src/ui/sidebar-footer.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js"
+      ],
+      "settings": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/features/settings/color-picker.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/model-editors.js",
+        "src/features/settings/model-lists.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/sidebar-ui.js",
+        "src/features/settings/spaces-ui.js",
+        "src/features/settings/terminal-shell-ui.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/plugins/a1-colors/plugin.js",
+        "src/plugins/a1-colors/state.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/disclosure-controller.js",
+        "src/plugins/git/mod/enrollment-picker.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/ordinary-list-view.js",
+        "src/plugins/git/mod/ordinary-scroll.js",
+        "src/plugins/git/mod/panel-input.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/mod/view-shared.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/git/relay-config.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/mod/settings-page.js",
+        "src/plugins/usage/plugin.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/customization-updates.js",
+        "src/shared/file-icons.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/preview-font.js",
+        "src/shared/profiles.js",
+        "src/shared/settings-requests.js",
+        "src/shared/update-owner.js",
+        "src/ui/loading-line.js",
+        "src/ui/look.js",
+        "src/ui/modal-layout.js",
+        "src/ui/panel-kit.js",
+        "src/ui/settings-back.js",
+        "src/ui/settings-dialog.js",
+        "src/ui/settings-kit.js",
+        "src/ui/settings-sections.js",
+        "src/ui/sidebar-footer.js",
+        "src/ui/sidebar-title.js",
+        "src/ui/ui.js"
+      ],
+      "shared": [
+        "src/features/agents/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/main.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/color.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/permissions.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/sidebar-ui.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/settings/update-check-feedback.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-chrome/startup.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/agent-context/providers.js",
+        "src/integration/agent-context/validation.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/a1-colors/state.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/models.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space-state.js",
+        "src/plugins/crew/worker-space.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/added-repositories-model.js",
+        "src/plugins/git/added-repositories.js",
+        "src/plugins/git/ci-message.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/coordinator-sync.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/disclosure-controller.js",
+        "src/plugins/git/mod/linked-hover.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/notice-footer.js",
+        "src/plugins/git/mod/ordinary-list-view.js",
+        "src/plugins/git/mod/ordinary-scroll.js",
+        "src/plugins/git/mod/painted-layout.js",
+        "src/plugins/git/mod/panel-input.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-details-store.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/related-agent.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/view-shared.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/mod/webhooks.js",
+        "src/plugins/git/monitor-actions.js",
+        "src/plugins/git/notice-state.js",
+        "src/plugins/git/plugin.js",
+        "src/plugins/git/relay-client.js",
+        "src/plugins/git/relay-config.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/accounts.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/mod/settings-page.js",
+        "src/plugins/usage/plugin.js",
+        "src/plugins/usage/sidebar.js",
+        "src/plugins/usage/store.js",
+        "src/shared/claude-context.js",
+        "src/shared/content-empty.js",
+        "src/shared/customization-updates.js",
+        "src/shared/fleet-display.js",
+        "src/shared/link-hover.js",
+        "src/shared/native-update-model.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/preview-font.js",
+        "src/shared/profile-actions.js",
+        "src/shared/profiles.js",
+        "src/shared/settings-requests.js",
+        "src/shared/space-color-state.js",
+        "src/shared/space-creation-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/space-preferences.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js",
+        "src/shared/workspace-links.js",
+        "src/ui/choice-menu.js",
+        "src/ui/directory.js",
+        "src/ui/look.js",
+        "src/ui/machine-picker.js",
+        "src/ui/modal-layout.js",
+        "src/ui/settings-kit.js",
+        "src/ui/sidebar-footer.js",
+        "src/ui/sidebar-scroll.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "spaces": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/spaces-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/features/tabs/profile-warm.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-status/location.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/plugin.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/crew/worker-space-state.js",
+        "src/plugins/files/mod/location.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/coordinator-pages.js",
+        "src/plugins/git/mod/coordinator-sync.js",
+        "src/plugins/git/mod/location.js",
+        "src/plugins/registry.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/sidebar.js",
+        "src/plugins/usage/store.js",
+        "src/shared/content-empty.js",
+        "src/shared/panel-state.js",
+        "src/shared/profile-actions.js",
+        "src/shared/space-actions.js",
+        "src/shared/space-color-state.js",
+        "src/shared/space-creation-state.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/space-preferences.js",
+        "src/shared/tab-moves.js",
+        "src/shared/workspace-links.js",
+        "src/ui/close-space.js",
+        "src/ui/directory.js",
+        "src/ui/settings-sections.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js"
+      ],
+      "telemetry": [
+        "src/features/settings/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js"
+      ],
+      "terminals": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/copy-toast/model.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/workspace-status/claude-account.js",
+        "src/features/workspace-status/location.js",
+        "src/features/workspace-status/main.js",
+        "src/features/workspace-status/preview-link.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/files/mod/location.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/agent-links.js",
+        "src/plugins/git/mod/ci-fix.js",
+        "src/plugins/git/mod/location.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/monitor-engine.js",
+        "src/shared/claude-context.js",
+        "src/shared/native-update-model.js",
+        "src/shared/profiles.js",
+        "src/shared/space-preferences.js",
+        "src/shared/update-progress.js",
+        "src/ui/directory.js",
+        "src/ui/settings-sections.js"
+      ],
+      "theme": [
+        "src/features/agents/main.js",
+        "src/features/confirm/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/panel-switch.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/palette.js",
+        "src/features/settings/plugins-update-row.js",
+        "src/features/settings/update-check-feedback.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/main.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/main.js",
+        "src/features/worktree/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/identity.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/api.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/usage/mod/main.js",
+        "src/ui/look.js",
+        "src/ui/ui.js"
+      ],
+      "themes": [
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/ui/look.js"
+      ],
+      "updates": [
+        "src/features/menu/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/plugins-update-row.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/a1-colors/plugin.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/plugin.js",
+        "src/shared/customization-updates.js",
+        "src/shared/native-update-model.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/ui/settings-sections.js"
+      ],
+      "watchFolder": [
+        "src/features/spaces/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js"
+      ],
+      "window": [
+        "src/features/agents/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/color-picker.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/main.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/sidebar-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/files/mod/delete-entry.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/related-agent.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/model.js",
+        "src/plugins/usage/store.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/customization-updates.js",
+        "src/shared/file-header.js",
+        "src/shared/panel-state.js",
+        "src/shared/plugins-updates.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js",
+        "src/ui/directory.js",
+        "src/ui/loading-line.js",
+        "src/ui/look.js",
+        "src/ui/panel-kit.js",
+        "src/ui/panel-toggle.js",
+        "src/ui/reorder.js",
+        "src/ui/scroll-fade.js",
+        "src/ui/sidebar-footer.js",
+        "src/ui/sidebar-scroll.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "writeTextFile": [
+        "src/features/palette/startup.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/features/settings/terminal-spacing.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet-diagnostics.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/shared/workspace-keys.js"
+      ],
+      "agent.focus": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/git/mod/aggregate.js",
+        "src/plugins/git/mod/related-agent.js"
+      ],
+      "agent.next": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "agent.prev": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.check_updates": [
+        "src/features/settings/main.js"
+      ],
+      "app.feedback": [
+        "src/features/settings/main.js",
+        "src/integration/native-patches/feedback/main.js"
+      ],
+      "app.help": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.hide": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.hide_others": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.palette": [
+        "src/features/palette/binding.js",
+        "src/features/palette/model.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.quit": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.reset": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.settings": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js"
+      ],
+      "app.show_all": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.theme": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/settings/design.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/ui/look.js"
+      ],
+      "app.update": [
+        "src/shared/native-update-model.js"
+      ],
+      "app.update_core": [
+        "src/shared/native-update-model.js"
+      ],
+      "app.welcome": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.whats_new": [
+        "src/features/palette/model.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.zoom_in": [
+        "src/features/palette/model.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.zoom_out": [
+        "src/features/palette/model.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "app.zoom_reset": [
+        "src/features/palette/model.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "layout.clone": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "layout.hide": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/usage/sidebar.js",
+        "src/shared/panel-state.js"
+      ],
+      "layout.reset": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "layout.resize": [
+        "src/features/agents/main.js",
+        "src/features/palette/model.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/ui/space-rename.js"
+      ],
+      "layout.select": [
+        "src/features/new-menu/panel-switch.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/content-empty.js",
+        "src/shared/panel-state.js"
+      ],
+      "layout.set": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "layout.show": [
+        "src/features/new-menu/panel-switch.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/usage/sidebar.js",
+        "src/shared/panel-state.js"
+      ],
+      "layout.switch": [
+        "src/features/palette/model.js",
+        "src/features/settings/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "layout.toggle": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/workspace-keys.js"
+      ],
+      "mod.clone": [
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "mod.open": [
+        "src/features/machine-add/main.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/main.js",
+        "src/features/workspace-chrome/main.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/ui/settings-sections.js"
+      ],
+      "overlay.close": [
+        "src/features/palette/model.js",
+        "src/integration/herdr/palette-capabilities.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "pane.close": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/features/tabs/rename-keys.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/plugins/files/viewers.js",
+        "src/ui/close-space.js"
+      ],
+      "pane.focus": [
+        "src/features/agents/main.js",
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/main.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js"
+      ],
+      "pane.go": [
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "pane.split": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "pane.swap": [
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "pane.zoom": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/pane/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "space.close": [
+        "src/features/confirm/main.js",
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/worktree/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/ui/close-space.js"
+      ],
+      "space.move": [
+        "src/features/palette/model.js",
+        "src/features/spaces/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "space.new": [
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/palette/main.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/worktree/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/content-empty.js",
+        "src/shared/space-actions.js",
+        "src/shared/workspace-keys.js"
+      ],
+      "space.next": [
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "space.prev": [
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "space.rename": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/tabs/rename-keys.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/ui/space-rename.js"
+      ],
+      "space.select": [
+        "src/features/palette/model.js",
+        "src/features/spaces/main.js",
+        "src/features/tabs/space-creation.js",
+        "src/features/worktree/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "tab.close": [
+        "src/features/confirm/main.js",
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/picker/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/plugins/files/viewers.js",
+        "src/shared/space-lifecycle.js",
+        "src/ui/close-space.js"
+      ],
+      "tab.move": [
+        "src/features/palette/model.js",
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js"
+      ],
+      "tab.new": [
+        "src/features/menu/main.js",
+        "src/features/new-menu/main.js",
+        "src/features/new-menu/shell-switch.js",
+        "src/features/palette/model.js",
+        "src/features/picker/main.js",
+        "src/features/space-start/main.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/files/mod/main.js",
+        "src/shared/profile-actions.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js"
+      ],
+      "tab.next": [
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "tab.prev": [
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "tab.rename": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/features/tabs/rename-keys.js",
+        "src/features/tabs/space-creation.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/routing.js",
+        "src/ui/tab-rename.js"
+      ],
+      "tab.select": [
+        "src/features/palette/model.js",
+        "src/features/picker/main.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/profile-launches.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js",
+        "src/ui/close-space.js"
+      ],
+      "tab.settle": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/shared/space-lifecycle.js",
+        "src/shared/tab-moves.js"
+      ],
+      "tab.unsettle": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.copy": [
+        "src/features/palette/model.js",
+        "src/features/workspace-status/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.keep": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.kill": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.open": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.park": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.paste": [
+        "src/features/menu/main.js",
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "terminal.peek": [
+        "src/features/agents/main.js"
+      ],
+      "terminal.pin": [
+        "src/features/agents/main.js",
+        "src/features/menu/main.js"
+      ],
+      "terminal.right_click": [
+        "src/features/menu/main.js"
+      ],
+      "terminal.show": [
+        "src/features/palette/model.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "window.close": [
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "window.maximize": [
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ],
+      "window.minimize": [
+        "src/features/tabs/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js"
+      ]
+    },
+    "coreContract": {
+      "generation": 1,
+      "generationEvidence": {
+        "status": "available",
+        "version": "0.1.23",
+        "generation": 1,
+        "feedVersion": "0.1.23",
+        "source": "https://releases.herdr.dev/core/latest.json",
+        "feedSha256": "01fde1c8b51b43957576e9263e2aba409d49cd13377f9ee3d85aad76e05cbf69"
+      },
+      "expectedGeneration": 1,
+      "missing": []
+    },
+    "palette": {
+      "originals": [
+        {
+          "file": "src/integration/native-patches/palette/original.js",
+          "sha256": "0f2101ea5a8524d6a3a69e99963fc0e1285b8bb8a303d283f9d92b7887eb7906",
+          "bytes": 14890,
+          "main": "src/integration/native-patches/palette/main.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original.js.diff",
+          "customDiff": "diffs/palette-original.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-windows.js",
+          "sha256": "2c6f0a9105375bfb92bdb3057c24075941d10cc1c13e013663b959a7bda2a067",
+          "bytes": 15211,
+          "main": "src/integration/native-patches/palette/main.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-windows.js.diff",
+          "customDiff": "diffs/palette-original-windows.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-0.1.13.js",
+          "sha256": "031c431efc08c43d09385a7ab40daccacd5bd64f14e74fa400d322051ab46541",
+          "bytes": 14688,
+          "main": "src/integration/native-patches/palette/main.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-0.1.13.js.diff",
+          "customDiff": "diffs/palette-original-0.1.13.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-0.1.17.js",
+          "sha256": "9efc4b79498ffead87af4bab963ba51c62de1accb10e5a9cefb05ba546e37c0c",
+          "bytes": 15345,
+          "main": "src/integration/native-patches/palette/main-0.1.17.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-0.1.17.js.diff",
+          "customDiff": "diffs/palette-original-0.1.17.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-0.1.17-windows.js",
+          "sha256": "bd625652992f7a35b776d3e42d0ca269a234014780ad658570447dd84061098f",
+          "bytes": 15674,
+          "main": "src/integration/native-patches/palette/main-0.1.17.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-0.1.17-windows.js.diff",
+          "customDiff": "diffs/palette-original-0.1.17-windows.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-0.1.18.js",
+          "sha256": "f8cbfb955ab3ef4474012dbb7103a7b8c5260c9c6ccde96aea6952a4980124dc",
+          "bytes": 19238,
+          "main": "src/integration/native-patches/palette/main-0.1.18.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-0.1.18.js.diff",
+          "customDiff": "diffs/palette-original-0.1.18.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/palette/original-0.1.18-windows.js",
+          "sha256": "885bf88b82d43324fd29031eebc1427ee32a7329530fcd7c7039ebcfa883e06a",
+          "bytes": 19670,
+          "main": "src/integration/native-patches/palette/main-0.1.18.js",
+          "match": false,
+          "candidateDiff": "diffs/palette-original-0.1.18-windows.js.diff",
+          "customDiff": "diffs/palette-original-0.1.18-windows.js-custom.diff"
+        }
+      ],
+      "candidateSha256": "fc45b8eaf4aa7db08aff0bfe1ce4906e557a95a4d38b71f6a41383e6522336a9",
+      "sourceMatch": false,
+      "provenance": {
+        "file": "src/integration/native-patches/palette/provenance.json",
+        "sha256": "1d6456fa59374fa389d7dd1b67191d63a511916b1f19b2465c3d255deb5235eb",
+        "data": {
+          "repository": "herdrdev/herdr-app",
+          "source": "defaults/frame/palette/main.js",
+          "releases": [
+            {
+              "tag": "v0.1.13",
+              "commit": "93b097f6e29fcb2d90a30dea2f03ce4e5dee7981"
+            },
+            {
+              "tag": "v0.1.16",
+              "commit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f"
+            },
+            {
+              "tag": "v0.1.17",
+              "commit": "a751b75b0418bf13950f7627d122bb934ac2c46c"
+            },
+            {
+              "tag": "v0.1.18",
+              "commit": "9a9ae13d998e6ed74c76e8eb13bdeb2e1420f50c"
+            }
+          ],
+          "originals": [
+            {
+              "file": "original-0.1.13.js",
+              "release": "v0.1.13",
+              "format": "LF",
+              "bytes": 14688,
+              "sha256": "031c431efc08c43d09385a7ab40daccacd5bd64f14e74fa400d322051ab46541",
+              "evidence": "Unmodified pinned release Git blob; corrects only the prior snapshot's facade import."
+            },
+            {
+              "file": "original.js",
+              "release": "v0.1.16",
+              "format": "LF",
+              "bytes": 14890,
+              "sha256": "0f2101ea5a8524d6a3a69e99963fc0e1285b8bb8a303d283f9d92b7887eb7906",
+              "evidence": "Unmodified pinned release Git blob."
+            },
+            {
+              "file": "original-windows.js",
+              "release": "v0.1.16",
+              "format": "CRLF",
+              "bytes": 15211,
+              "sha256": "2c6f0a9105375bfb92bdb3057c24075941d10cc1c13e013663b959a7bda2a067",
+              "evidence": "Pinned release source rendered with the reviewed Windows CRLF embedding format; no installed v0.1.16 binary comparison claimed."
+            },
+            {
+              "file": "original-0.1.17.js",
+              "release": "v0.1.17",
+              "format": "LF",
+              "bytes": 15345,
+              "sha256": "9efc4b79498ffead87af4bab963ba51c62de1accb10e5a9cefb05ba546e37c0c",
+              "evidence": "Unmodified pinned release Git blob."
+            },
+            {
+              "file": "original-0.1.17-windows.js",
+              "release": "v0.1.17",
+              "format": "CRLF",
+              "bytes": 15674,
+              "sha256": "bd625652992f7a35b776d3e42d0ca269a234014780ad658570447dd84061098f",
+              "evidence": "Raw embedded frame/palette source from installed Windows v0.1.17; equals pinned release source with CRLF newlines."
+            },
+            {
+              "file": "original-0.1.18.js",
+              "release": "v0.1.18",
+              "format": "LF",
+              "bytes": 19238,
+              "sha256": "f8cbfb955ab3ef4474012dbb7103a7b8c5260c9c6ccde96aea6952a4980124dc",
+              "evidence": "Unmodified pinned release Git blob, decoded from the GitHub contents API."
+            },
+            {
+              "file": "original-0.1.18-windows.js",
+              "release": "v0.1.18",
+              "format": "CRLF",
+              "bytes": 19670,
+              "sha256": "885bf88b82d43324fd29031eebc1427ee32a7329530fcd7c7039ebcfa883e06a",
+              "evidence": "Raw embedded frame/palette source from installed Windows v0.1.18; equals pinned release source with CRLF newlines and installed stock frame bytes."
+            }
+          ],
+          "installedVerification": {
+            "release": "v0.1.18",
+            "executableSha256": "cfea987a8ccffa77fa4e4d463f9a9f13354510eb4e907ca818b5886613e1406c",
+            "original": "original-0.1.18-windows.js",
+            "offset": 43604202,
+            "method": "Read-only unique palette/main.js through palette/mod.json embedded delimiters (end 43623872); installed frame main also equals this stock. Windows FileVersion and ProductVersion both 0.1.18."
+          },
+          "previousInstalledVerifications": [
+            {
+              "release": "v0.1.17",
+              "executableSha256": "75527414eb23a95c9f0a15e88a17996223f12cc9b18d0b87c4726cc64e6c1ac2",
+              "original": "original-0.1.17-windows.js",
+              "offset": 39661812,
+              "method": "Read-only unique palette/main.js through palette/mod.json embedded delimiters; installed frame main also equals this stock."
+            }
+          ]
+        }
+      },
+      "binaryApplicability": "blocked: current installed binary not inspected; reviewed binary verification retained in provenance record"
+    },
+    "feedback": {
+      "originals": [
+        {
+          "file": "src/integration/native-patches/feedback/original.js",
+          "sha256": "29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b",
+          "bytes": 6383,
+          "main": "src/integration/native-patches/feedback/main.js",
+          "match": true,
+          "candidateDiff": "diffs/feedback-original.js.diff",
+          "customDiff": "diffs/feedback-original.js-custom.diff"
+        },
+        {
+          "file": "src/integration/native-patches/feedback/original-windows.js",
+          "sha256": "cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659",
+          "bytes": 6497,
+          "main": "src/integration/native-patches/feedback/main.js",
+          "match": false,
+          "candidateDiff": "diffs/feedback-original-windows.js.diff",
+          "customDiff": "diffs/feedback-original-windows.js-custom.diff"
+        }
+      ],
+      "candidateSha256": "29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b",
+      "sourceMatch": true,
+      "provenance": {
+        "file": "src/integration/native-patches/feedback/provenance.json",
+        "sha256": "29580c96ce193def06740544928d0493273d28d74a7c5eab4b93ea1d1474e76b",
+        "data": {
+          "repository": "herdrdev/herdr-app",
+          "source": "defaults/frame/feedback/main.js",
+          "releases": [
+            {
+              "tag": "v0.1.16",
+              "commit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f"
+            },
+            {
+              "tag": "v0.1.17",
+              "commit": "a751b75b0418bf13950f7627d122bb934ac2c46c"
+            }
+          ],
+          "originals": [
+            {
+              "file": "original.js",
+              "format": "LF",
+              "bytes": 6383,
+              "sha256": "29da2cc452b3054c15218fe23c3c542b12de018e8a797308640b0fd8b840f80b",
+              "evidence": "Byte-identical Git blobs at both pinned release commits."
+            },
+            {
+              "file": "original-windows.js",
+              "format": "CRLF",
+              "bytes": 6497,
+              "sha256": "cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659",
+              "evidence": "Raw embedded frame/feedback source from installed Windows v0.1.17; equals pinned release source with CRLF newlines."
+            }
+          ],
+          "installedVerification": {
+            "release": "v0.1.17",
+            "executableSha256": "75527414eb23a95c9f0a15e88a17996223f12cc9b18d0b87c4726cc64e6c1ac2",
+            "original": "original-windows.js",
+            "offset": 39654943,
+            "method": "Read-only unique feedback/main.js through feedback/mod.json embedded delimiters; no live patched frame used as stock."
+          }
+        }
+      },
+      "binaryApplicability": "blocked: current installed binary not inspected; reviewed binary verification retained in provenance record"
+    },
+    "baselines": {
+      "reviewed": false,
+      "changed": [
+        "keys.json",
+        "layouts/main.json",
+        "mods/agents/main.js",
+        "mods/agents/mod.json",
+        "mods/changes/changes.svg",
+        "mods/changes/main.js",
+        "mods/changes/mod.json",
+        "mods/files/chevron-down.svg",
+        "mods/files/chevron-right.svg",
+        "mods/files/file.svg",
+        "mods/files/folder.svg",
+        "mods/files/main.js",
+        "mods/files/mod.json",
+        "mods/machine-add/main.js",
+        "mods/machine-add/mod.json",
+        "mods/menu/main.js",
+        "mods/menu/mod.json",
+        "mods/new-menu/main.js",
+        "mods/new-menu/mod.json",
+        "mods/pane/close.svg",
+        "mods/pane/main.js",
+        "mods/pane/mod.json",
+        "mods/pane/split-down.svg",
+        "mods/pane/split-right.svg",
+        "mods/pane/unzoom.svg",
+        "mods/pane/zoom.svg",
+        "mods/picker/main.js",
+        "mods/picker/mod.json",
+        "mods/spaces/main.js",
+        "mods/spaces/mod.json",
+        "mods/tabs/main.js",
+        "mods/tabs/mod.json",
+        "mods/tabs/win-close.svg",
+        "mods/tabs/win-max.svg",
+        "mods/tabs/win-min.svg",
+        "mods/tabs/win-restore.svg",
+        "mods/workspace-chrome/archive.svg",
+        "mods/workspace-chrome/branch.svg",
+        "mods/workspace-chrome/check.svg",
+        "mods/workspace-chrome/chevron-down.svg",
+        "mods/workspace-chrome/chevron-left.svg",
+        "mods/workspace-chrome/chevron-right.svg",
+        "mods/workspace-chrome/circle-check.svg",
+        "mods/workspace-chrome/clock.svg",
+        "mods/workspace-chrome/file-text.svg",
+        "mods/workspace-chrome/files.svg",
+        "mods/workspace-chrome/folder-plus.svg",
+        "mods/workspace-chrome/folder.svg",
+        "mods/workspace-chrome/git-branch.svg",
+        "mods/workspace-chrome/git-compare.svg",
+        "mods/workspace-chrome/layers.svg",
+        "mods/workspace-chrome/main.js",
+        "mods/workspace-chrome/minus.svg",
+        "mods/workspace-chrome/mod.json",
+        "mods/workspace-chrome/monitor.svg",
+        "mods/workspace-chrome/panel-left.svg",
+        "mods/workspace-chrome/panel-right.svg",
+        "mods/workspace-chrome/pin-off.svg",
+        "mods/workspace-chrome/pin.svg",
+        "mods/workspace-chrome/plus.svg",
+        "mods/workspace-chrome/search.svg",
+        "mods/workspace-chrome/server.svg",
+        "mods/workspace-chrome/settings.svg",
+        "mods/workspace-chrome/sidebar.svg",
+        "mods/workspace-chrome/spinner.svg",
+        "mods/workspace-chrome/square-pen.svg",
+        "mods/workspace-chrome/square.svg",
+        "mods/workspace-chrome/terminal.svg",
+        "mods/workspace-chrome/x.svg",
+        "mods/workspace-status/main.js",
+        "mods/workspace-status/mod.json",
+        "mods/worktree/main.js",
+        "mods/worktree/mod.json"
+      ],
+      "missing": [
+        {
+          "file": "settings.json",
+          "error": "Missing or non-regular upstream source: defaults/settings.json"
+        }
+      ],
+      "mismatches": [],
+      "priorVersion": "0.1.16"
+    }
+  },
+  "actions": [
+    {
+      "id": "app-documents",
+      "problem": "Review unreviewed document contracts; unchanged source is not native semantic proof. Preserve CAS, identity, generation, routing and partial-success checks.",
+      "files": [
+        "src/integration/herdr/documents/tab-move-v1.cjs",
+        "src/integration/herdr/documents/core-rpc.cjs",
+        "src/services/tabs/move-tab.cjs"
+      ],
+      "evidence": [
+        "diffs/app-src-mirror.rs.diff",
+        "diffs/app-src-mirror_sync.rs.diff",
+        "diffs/app-src-layout.rs.diff",
+        "diffs/app-src-model.rs.diff",
+        "diffs/app-src-window.rs.diff"
+      ],
+      "command": "npm run check:tab-move -- --release 0.1.21"
+    },
+    {
+      "id": "core-documents",
+      "problem": "Review unreviewed document contracts; unchanged source is not native semantic proof. Preserve CAS, identity, generation, routing and partial-success checks.",
+      "files": [
+        "src/integration/herdr/documents/tab-move-v1.cjs",
+        "src/integration/herdr/documents/core-rpc.cjs",
+        "src/services/tabs/move-tab.cjs"
+      ],
+      "evidence": [
+        "diffs/core-crates-herdr-core-src-api.rs.diff",
+        "diffs/core-crates-herdr-core-src-api-doc.rs.diff",
+        "diffs/core-crates-herdr-core-src-api-types.rs.diff",
+        "diffs/core-crates-herdr-core-src-events.rs.diff",
+        "diffs/core-crates-herdr-core-src-remote.rs.diff",
+        "diffs/core-crates-herdr-core-src-remote-run.rs.diff",
+        "diffs/core-crates-herdr-core-src-runtime.rs.diff",
+        "diffs/core-crates-herdr-core-src-runtime-persistence.rs.diff",
+        "diffs/core-crates-herdr-core-src-paths.rs.diff",
+        "diffs/core-crates-herdr-core-src-server.rs.diff",
+        "diffs/core-crates-herdr-core-src-cli.rs.diff",
+        "diffs/core-crates-herdr-core-src-platform-windows.rs.diff",
+        "diffs/core-schema-hc.openrpc.json.diff"
+      ],
+      "command": "npm run check:tab-move -- --release 0.1.21"
+    },
+    {
+      "id": "host-api",
+      "problem": "Evaluated branch passes static host compatibility; review the recorded upstream deltas and migrated facade for behavioral proof.",
+      "files": [
+        "src/integration/herdr/host.js",
+        "src/integration/herdr/compatibility.js",
+        "src/features/menu/main.js",
+        "src/features/picker/main.js",
+        "src/features/settings/customization-update-row.js",
+        "src/features/settings/main.js",
+        "src/features/settings/plugins-ui.js",
+        "src/features/settings/plugins-update-row.js",
+        "src/features/workspace-chrome/main.js",
+        "src/integration/herdr/compatibility.js",
+        "src/integration/herdr/host.js",
+        "src/plugins/a1-colors/plugin.js",
+        "src/plugins/crew/plugin.js",
+        "src/plugins/git/actions.js",
+        "src/plugins/git/mod/coordinator-view.js",
+        "src/plugins/git/mod/repository-controller.js",
+        "src/plugins/git/mod/targeted-reads.js",
+        "src/plugins/git/mod/webhook-reads.js",
+        "src/plugins/git/plugin.js",
+        "src/shared/customization-updates.js",
+        "src/shared/native-update-model.js",
+        "src/shared/plugins-operations.js",
+        "src/shared/plugins-update-model.js",
+        "src/shared/plugins-updates.js",
+        "src/ui/settings-sections.js",
+        "src/features/agents/main.js",
+        "src/features/copy-toast/main.js",
+        "src/features/machine-add/main.js",
+        "src/features/palette/binding.js",
+        "src/features/palette/main.js",
+        "src/features/palette/model.js",
+        "src/features/palette/startup.js",
+        "src/features/settings/color-picker.js",
+        "src/features/settings/design.js",
+        "src/features/settings/folder-browser.js",
+        "src/features/settings/profiles-ui.js",
+        "src/features/settings/sidebar-ui.js",
+        "src/features/settings/terminals-ui.js",
+        "src/features/space-start/main.js",
+        "src/features/spaces/main.js",
+        "src/features/spaces/tab-arrival.js",
+        "src/features/tabs/main.js",
+        "src/features/tabs/space-creation.js",
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/main.js",
+        "src/plugins/a1-colors/session-sync.js",
+        "src/plugins/api.js",
+        "src/plugins/crew/fleet.js",
+        "src/plugins/crew/models-command.js",
+        "src/plugins/files/mod/delete-entry.js",
+        "src/plugins/files/mod/main.js",
+        "src/plugins/git/mod/ci-fix-history.js",
+        "src/plugins/git/mod/coordinator-viewport.js",
+        "src/plugins/git/mod/main.js",
+        "src/plugins/git/mod/panel-view.js",
+        "src/plugins/git/mod/pull-row-view.js",
+        "src/plugins/git/mod/pulls.js",
+        "src/plugins/git/mod/related-agent.js",
+        "src/plugins/git/mod/repository-header-view.js",
+        "src/plugins/git/monitor-runner.js",
+        "src/plugins/usage/mod/main.js",
+        "src/plugins/usage/model.js",
+        "src/plugins/usage/store.js",
+        "src/plugins/vscode-remote/plugin.js",
+        "src/shared/file-header.js",
+        "src/shared/panel-state.js",
+        "src/shared/tab-moves.js",
+        "src/shared/update-owner.js",
+        "src/shared/workspace-keys.js",
+        "src/ui/directory.js",
+        "src/ui/loading-line.js",
+        "src/ui/look.js",
+        "src/ui/panel-kit.js",
+        "src/ui/panel-toggle.js",
+        "src/ui/reorder.js",
+        "src/ui/scroll-fade.js",
+        "src/ui/sidebar-footer.js",
+        "src/ui/sidebar-scroll.js",
+        "src/ui/space-rename.js",
+        "src/ui/tab-rename.js",
+        "src/ui/ui.js"
+      ],
+      "evidence": [
+        "diffs/consumed-sdk.diff",
+        "diffs/consumed-commands.diff",
+        "diffs/command-support.diff",
+        "host-check.json",
+        "baseline-compatibility.json",
+        "candidate-compatibility.json"
+      ],
+      "command": "npm run check:host-api"
+    },
+    {
+      "id": "patch-palette",
+      "problem": "Rebase this optional native patch only after reviewing every changed hunk; unknown native bytes remain skipped, not an update blocker.",
+      "files": [
+        "src/integration/native-patches/palette/main.js",
+        "src/integration/native-patches/palette/main-0.1.17.js",
+        "src/integration/native-patches/palette/main-0.1.18.js",
+        "src/integration/native-patches/palette/original.js",
+        "src/integration/native-patches/palette/original-windows.js",
+        "src/integration/native-patches/palette/original-0.1.13.js",
+        "src/integration/native-patches/palette/original-0.1.17.js",
+        "src/integration/native-patches/palette/original-0.1.17-windows.js",
+        "src/integration/native-patches/palette/original-0.1.18.js",
+        "src/integration/native-patches/palette/original-0.1.18-windows.js",
+        "src/integration/native-patches/registry.json"
+      ],
+      "evidence": [
+        "diffs/palette-original.js.diff",
+        "diffs/palette-original.js-custom.diff",
+        "diffs/palette-original-windows.js.diff",
+        "diffs/palette-original-windows.js-custom.diff",
+        "diffs/palette-original-0.1.13.js.diff",
+        "diffs/palette-original-0.1.13.js-custom.diff",
+        "diffs/palette-original-0.1.17.js.diff",
+        "diffs/palette-original-0.1.17.js-custom.diff",
+        "diffs/palette-original-0.1.17-windows.js.diff",
+        "diffs/palette-original-0.1.17-windows.js-custom.diff",
+        "diffs/palette-original-0.1.18.js.diff",
+        "diffs/palette-original-0.1.18.js-custom.diff",
+        "diffs/palette-original-0.1.18-windows.js.diff",
+        "diffs/palette-original-0.1.18-windows.js-custom.diff",
+        "palette-provenance.json"
+      ],
+      "command": "node --experimental-vm-modules tests/frame-upgrade.test.mjs"
+    },
+    {
+      "id": "patch-feedback",
+      "problem": "Source matches a reviewed original; verify actual embedded binary provenance and disposable native behavior before certifying.",
+      "files": [
+        "src/integration/native-patches/feedback/main.js",
+        "src/integration/native-patches/feedback/original.js",
+        "src/integration/native-patches/feedback/original-windows.js",
+        "src/integration/native-patches/registry.json"
+      ],
+      "evidence": [
+        "diffs/feedback-original.js.diff",
+        "diffs/feedback-original.js-custom.diff",
+        "diffs/feedback-original-windows.js.diff",
+        "diffs/feedback-original-windows.js-custom.diff",
+        "feedback-provenance.json"
+      ],
+      "command": "node --experimental-vm-modules tests/frame-upgrade.test.mjs"
+    },
+    {
+      "id": "baselines",
+      "problem": "Review source hashes and real stock/binary provenance before recording release-specific stock coverage. Never use live patched files or substitute an older baseline.",
+      "files": [
+        "upstream/baselines/0.1.21.json",
+        "upstream/baselines/0.1.21.provenance.json"
+      ],
+      "evidence": [
+        "candidate-stock-baseline.json"
+      ],
+      "command": "npm run test:integration"
+    },
+    {
+      "id": "native-binary",
+      "problem": "No authorized disposable native host. Source/fixture success cannot certify embedded originals, native CAS durability, multi-client continuity or pixels. Resolve missing evidence or failing source/tests without relaxing runtime or review safeguards.",
+      "files": [
+        "upstream/baselines/0.1.21.provenance.json",
+        "src/integration/native-patches/README.md"
+      ],
+      "evidence": [
+        "logs/native-binary.txt"
+      ],
+      "command": "npm run test:native (only after separate disposable-host authorization)"
+    }
+  ],
+  "generatedAt": "2027-01-01T04:07:24.506Z",
+  "worktreeDirty": false,
+  "runUrl": "https://github.com/timurproko/herdr-app/actions/runs/53085672610",
+  "evidenceFiles": [
+    "baseline-compatibility.json",
+    "candidate-compatibility.json",
+    "logs/candidate-compatibility.txt",
+    "logs/app-feed.txt",
+    "app-tree-changes.json",
+    "logs/app-source.txt",
+    "diffs/app-src-mirror.rs.diff",
+    "diffs/app-src-mirror_sync.rs.diff",
+    "diffs/app-src-layout.rs.diff",
+    "diffs/app-src-model.rs.diff",
+    "diffs/app-src-window.rs.diff",
+    "logs/app-documents.txt",
+    "logs/core-feed.txt",
+    "core-tree-changes.json",
+    "logs/core-source.txt",
+    "diffs/core-crates-herdr-core-src-api.rs.diff",
+    "diffs/core-crates-herdr-core-src-api-doc.rs.diff",
+    "diffs/core-crates-herdr-core-src-api-types.rs.diff",
+    "diffs/core-crates-herdr-core-src-events.rs.diff",
+    "diffs/core-crates-herdr-core-src-remote.rs.diff",
+    "diffs/core-crates-herdr-core-src-remote-run.rs.diff",
+    "diffs/core-crates-herdr-core-src-runtime.rs.diff",
+    "diffs/core-crates-herdr-core-src-runtime-persistence.rs.diff",
+    "diffs/core-crates-herdr-core-src-paths.rs.diff",
+    "diffs/core-crates-herdr-core-src-server.rs.diff",
+    "diffs/core-crates-herdr-core-src-cli.rs.diff",
+    "diffs/core-crates-herdr-core-src-platform-windows.rs.diff",
+    "diffs/core-schema-hc.openrpc.json.diff",
+    "logs/core-documents.txt",
+    "logs/reachability.txt",
+    "diffs/command-support.diff",
+    "diffs/consumed-sdk.diff",
+    "diffs/consumed-commands.diff",
+    "candidate-api.json",
+    "candidate-commands.json",
+    "host-check.json",
+    "logs/host-api.txt",
+    "core-contract.json",
+    "logs/core-contract.txt",
+    "diffs/palette-original.js.diff",
+    "diffs/palette-original.js-custom.diff",
+    "diffs/palette-original-windows.js.diff",
+    "diffs/palette-original-windows.js-custom.diff",
+    "diffs/palette-original-0.1.13.js.diff",
+    "diffs/palette-original-0.1.13.js-custom.diff",
+    "diffs/palette-original-0.1.17.js.diff",
+    "diffs/palette-original-0.1.17.js-custom.diff",
+    "diffs/palette-original-0.1.17-windows.js.diff",
+    "diffs/palette-original-0.1.17-windows.js-custom.diff",
+    "diffs/palette-original-0.1.18.js.diff",
+    "diffs/palette-original-0.1.18.js-custom.diff",
+    "diffs/palette-original-0.1.18-windows.js.diff",
+    "diffs/palette-original-0.1.18-windows.js-custom.diff",
+    "palette-provenance.json",
+    "logs/patch-palette.txt",
+    "diffs/feedback-original.js.diff",
+    "diffs/feedback-original.js-custom.diff",
+    "diffs/feedback-original-windows.js.diff",
+    "diffs/feedback-original-windows.js-custom.diff",
+    "feedback-provenance.json",
+    "logs/patch-feedback.txt",
+    "candidate-stock-baseline.json",
+    "logs/baselines.txt",
+    "logs/native-binary.txt",
+    "tab-move-audit.json",
+    "logs/tab-move-audit.txt",
+    "logs/build.txt",
+    "logs/tab-move-fixtures.txt",
+    "logs/tab-move-menu.txt",
+    "logs/host-fixtures.txt",
+    "logs/patch-fixtures.txt",
+    "logs/test-ci.txt"
+  ]
+}

@@ -1,0 +1,1 @@
+Static capabilities present; 5 API/type changes, 0 command argument changes; catalog helper/validation change: false. See host-check.json and scoped hunks; live catalog not executed.

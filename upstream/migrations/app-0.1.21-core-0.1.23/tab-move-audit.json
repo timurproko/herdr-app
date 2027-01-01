@@ -1,0 +1,539 @@
+{
+  "status": "changed",
+  "baseline": "0.1.16",
+  "baselineCommit": "034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f",
+  "commit": "4e6c8b3b3a146925aeae9069d4c06d328c2c44a1",
+  "compareUrl": "https://github.com/herdrdev/herdr-app/compare/034f8b85f7e6bb71f8ff55cb4a80c548b2578c0f...4e6c8b3b3a146925aeae9069d4c06d328c2c44a1",
+  "criticalChanges": [
+    {
+      "file": "src/layout.rs",
+      "change": "changed",
+      "critical": true
+    },
+    {
+      "file": "src/mirror.rs",
+      "change": "changed",
+      "critical": true
+    },
+    {
+      "file": "src/mirror_sync.rs",
+      "change": "changed",
+      "critical": true
+    },
+    {
+      "file": "src/model.rs",
+      "change": "changed",
+      "critical": true
+    },
+    {
+      "file": "src/window.rs",
+      "change": "changed",
+      "critical": true
+    }
+  ],
+  "changedFiles": 741,
+  "changes": [
+    {
+      "file": ".github/workflows/ci.yml",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": ".github/workflows/release.yml",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": ".gitignore",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "AGENTS.md",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "CHANGELOG.md",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "CONTRIBUTING.md",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "Cargo.lock",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "Cargo.toml",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "README.md",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "THIRD-PARTY-NOTICES",
+      "change": "changed",
+      "critical": false
+    },
+    {
+      "file": "api/gpui-kit.d.ts",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "api/herdr.d.ts",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "api/released/gpui-kit.d.ts",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "api/released/herdr.d.ts",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "bun.lock",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/Cargo.toml",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/LICENSE-APACHE",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/README.md",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/rquickjs-compat/Cargo.toml",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/rquickjs-compat/src/lib.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/rquickjs-compat/tests/identity.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/a11y.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/action.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/assets.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/capability.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/component.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/component_registry.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/default-tokens.json",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/dependencies.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/dock.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/drag_paths.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/mod.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/code_cache.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/dock_api.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/entity_api.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/host.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/host_modules.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/lifecycle.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/mod.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/overlay.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/sandbox.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/scheduler.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/connect.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/console.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/fetch.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/fs.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/mod.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/net.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/os.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/process.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/standard/websocket.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/template.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/theme_api.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/engine/quickjs/window_api.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/entities.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/error.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/host.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/host_modules.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/input_tokens.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/lib.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/accordion.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/avatar.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/collapsible.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/dock.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/editor.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/fps.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/group.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/list.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/number_input.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/otp_input.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/pagination.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/popover.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/progress.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/radio.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/resizable.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/scrollbar.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/select.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/slider.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/table.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/tabs.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/textarea.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/toggle.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/tooltip.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/components/virtual_list.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/text_view.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/materialize/text_view/tests.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/metrics.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/path.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/plugin.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/policy.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/process.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/root.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/runtime.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/scope.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/script_callback.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/scroll.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/snapshot.rs",
+      "change": "added",
+      "critical": false
+    },
+    {
+      "file": "crates/herdr-shell/src/spec.rs",
+      "change": "added",
+      "critical": false
+    }
+  ],
+  "omittedChanges": 641,
+  "note": "Source evidence only, not installed-binary provenance or permission to enable an unknown release."
+}

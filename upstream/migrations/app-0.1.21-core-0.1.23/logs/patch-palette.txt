@@ -1,0 +1,1 @@
+0/7 reviewed originals exactly match. Stock palette loses Custom styling, Usage entry and close/settings routing.
