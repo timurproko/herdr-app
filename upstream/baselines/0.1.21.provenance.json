@@ -11,7 +11,7 @@
     "url": "https://releases.herdr.dev/app/0.1.21/herdr-app-windows-x86_64.tar.gz",
     "sha256": "f3aa46d831b820315c5df0a07be39cbe7e88adbc0c5fbd648ab3c357806621f1"
   },
-  "method": "Downloaded the Windows release archive, checked its SHA-256 against the public feed, extracted it without running anything, and checked that the CRLF form of each stock file in the baseline is embedded in the executable.",
+  "method": "Downloaded the Windows release archive, checked its SHA-256 against the public feed, extracted it without running anything, and checked that the CRLF form of each stock file in the baseline and of the native palette and feedback sources is embedded in the executable.",
   "verifiedEmbeddedStock": [
     "mods/spaces/main.js",
     "mods/spaces/mod.json",
@@ -90,5 +90,17 @@
   "notes": [
     "settings.json is app state, not a release default, so it is not recorded; the installed stock check skips it.",
     "keys.json is recorded in the embedded CRLF form. The 0.1.16 keys.json value matched neither the LF nor the CRLF source form, so confirm it on the next installed host check."
+  ],
+  "embeddedNativeOriginals": [
+    {
+      "source": "src/integration/native-patches/palette/original-0.1.21-windows.js",
+      "form": "CRLF",
+      "sha256": "e624e9509abc203831a0270d820e8b60b3a1488e66b3291ce6bee00841a17b5c"
+    },
+    {
+      "source": "src/integration/native-patches/feedback/original-windows.js",
+      "form": "CRLF",
+      "sha256": "cc8a38b49fea6e0bcfccddfc74e30d92c327f4fe67574fadee3e9f451d869659"
+    }
   ]
 }
