@@ -5,7 +5,7 @@ import { pluginTransform, pluginGate, pluginGateReady } from './plugins.js';
 import { openSettings } from './settings-dialog.js';
 import * as overlays from './host.js';
 import { requestSpaceStart } from './space-actions.js';
-import { creationProgress, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
+import { creationProgress, rememberLateSpaceTag, clearLateSpaceTags, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 import { spacePreferences } from './space-preferences.js';
 
 // What a role gate may hand to the launch worker: the home as startup cwd, a few
@@ -62,24 +62,6 @@ function managedCommand(plan, cwd) {
   return ['crew','coordinator','launch','--home',home,'--expect',revision,'--new','--choice',choiceToken];
 }
 
-// Request tags whose space had not appeared when its job gave up (Start page off only: the tag
-// names that space's first tab).
-const LATE_TAGS = 'custom.late-space-tags';
-const taggedTab = (machine, tag) => spaces().filter(s => (s.machine ?? null) === machine).flatMap(s => s.tabs).find(t => t.name === tag);
-
-// A space that appears after its job ended keeps no internal name and receives nothing else.
-function clearLateSpaceTags(cx) {
-  if (!(shared(LATE_TAGS) ?? []).some(l => taggedTab(l.machine, l.tag))) return;
-  cx.spawn(async cx => {
-    await cx.sleep(0);
-    setShared(LATE_TAGS, (shared(LATE_TAGS) ?? []).filter(l => {
-      const tab = taggedTab(l.machine, l.tag);
-      if (tab) run('tab.rename', { id: tab.id, name: '' });
-      return !tab;
-    }));
-  });
-}
-
 // A Coordinator request made with no open space: ask for one as New space does, then bind the
 // job to that request's own space, never to whatever else is open or selected.
 async function openJobSpace(job, cx, live) {
@@ -108,7 +90,7 @@ async function openJobSpace(job, cx, live) {
     if (away > 10) throw Error('Another space was selected, so Coordinator was not started.');
     await cx.sleep(100);
   }
-  if (!startPage && !id) setShared(LATE_TAGS, [...(shared(LATE_TAGS) ?? []), { machine: job.machine, tag }].slice(-20));
+  if (!startPage && !id) rememberLateSpaceTag(job.machine, tag); // With the Start page on, its own request does this.
   throw Error('The new space did not open, so Coordinator was not started.');
 }
 

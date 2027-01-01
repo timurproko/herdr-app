@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
-async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0}={}) {
+async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null}={}) {
  let clock=1000,seq=0;
  const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
@@ -63,7 +63,12 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   cache.set(name,m);await m.link(load);return m;}
  const action=await load('./space-actions.js');await action.evaluate();const service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
  // eager: a job that waits for another one (Coordinator waiting for its space) needs both running.
- const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},sleep:async ms=>{clock+=ms;flush();lifecycle.namespace.reconcileSpaceStarts();}};
+ const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},sleep:async ms=>{clock+=ms;flush();
+  // The Coordinator job or the Start page request runs out while the space is still missing.
+  if(expire&&clock>=4000){const what=expire;expire=null;
+   if(what==='launch')sharedValues.set('custom.profile-launches',sharedValues.get('custom.profile-launches').map(j=>({...j,expiresAt:clock})));
+   else{const key='custom.spaces.creation-progress',state=sharedValues.get(key);sharedValues.set(key,{...state,requests:state.requests.map(j=>({...j,until:clock}))});}}
+  lifecycle.namespace.reconcileSpaceStarts();}};
  // Accept ON intent, then switch OFF while the queued adapter is in flight.
  // This also isolates ordinary retention of unrelated fixture spaces from the
  // swap assertions: the captured request must still finish safely at Start.
@@ -172,16 +177,35 @@ for(const options of [{omitStart:true},{noSpace:true,startPage:false},{noSpace:t
  const job=await h.coordinator();
  assert.equal(job.phase,'done');assert.equal(h.gates.length,1);assert.equal(h.execs.filter(e=>e.command==='node').length,1);assert.equal(h.notices.length,0);
 }
-// With the Start page off, a space that appears after the job gave up loses the request tag and gets no Coordinator.
-for(const machine of [null,'pc2']){
- const h=await harness({machine,empty:true,eager:true,slow:70000});h.setStart(false);
- const job=await h.coordinator();
- assert.equal(job.phase,'failed');assert.equal(h.world().length,0);assert.match(h.notices.at(-1).body,/did not open/);
- await h.advance();await h.render();await h.render();
- const[space]=h.world();assert.deepEqual(space.tabs.map(t=>t.name),[''],'The late space keeps no internal name');
+// A space that appears after its request gave up loses the request tag, and gets no Coordinator.
+const tagged=h=>h.world().flatMap(s=>s.tabs).filter(t=>t.name.startsWith('__custom-start-'));
+async function lateSpace(h){
+ assert.equal(h.world().length,0,'The space is still missing when the request ends');
+ await h.advance();await h.advance();assert.equal(tagged(h).length,1,'The late space arrives with the request tag');
+ await h.render();await h.render();
+ assert.equal(h.world().length,1);assert.equal(tagged(h).length,0,'The late space keeps no internal name');
  assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1);
- assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);assert.equal(h.notices.length,1);
+ assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);
+}
+// New space: the Start page request waits 8s, or ends sooner when it expires.
+for(const machine of [null,'pc2'])for(const expire of [null,'creation']){
+ const h=await harness({machine,empty:true,eager:true,slow:40000,expire});
+ const began=h.now();assert.equal(h.request(),true);h.setStart(true);h.start();await h.drain();
+ assert.equal(h.action.spaceCreations()[0]?.phase??'failed','failed');
+ assert.equal(h.notices.length,1);assert.match(h.notices[0].body,expire?/was interrupted/:/not acknowledged/);
+ if(expire)assert.ok(h.now()-began<6000,'Expiry ended the wait');
+ await lateSpace(h);assert.equal(h.notices.length,1);
+}
+// Coordinator, with the Start page on and off, and with the job expiring before the wait ends.
+for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const expire of [null,'launch']){
+ const h=await harness({machine,empty:true,eager:true,slow:70000,expire});h.setStart(startPage);
+ const began=h.now(),job=await h.coordinator();
+ assert.equal(job.phase,'failed');assert.ok(h.notices.some(n=>/did not open/.test(n.body)));
+ // With the Start page on, the creation request outlives the job and reports on its own.
+ assert.equal(h.notices.length,startPage?2:1);
+ if(expire&&!startPage)assert.ok(h.now()-began<6000,'Expiry ended the wait');
+ const notices=h.notices.length;await lateSpace(h);assert.equal(h.notices.length,notices);
 }
 // Selecting another space while the new one opens ends the wait at once and releases the job.
 for(const startPage of [true,false]){
