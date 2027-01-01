@@ -2,7 +2,7 @@
 // space creation when available. Fixed inner argv does NOT bypass the native
 // interactive/login wrapper: the user's shell profiles still run first.
 import { spaces, panes, machines, window, exec, run, checking } from './host.js';
-import { spaceCreations, saveSpaceCreations, creationProgress, saveCreationProgress, spaceCreationNotice, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
+import { spaceCreations, saveSpaceCreations, creationProgress, saveCreationProgress, spaceCreationNotice, rememberLateSpaceTag, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 const START = 'custom-space-start';
 // A fresh runtime identity: persisted progress never authorizes a new owner.
 const RECEIVER = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -35,7 +35,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
   const ready=()=>machines().some(m=>m.name===job.machine && m.layout==='ready');
   const check=()=>{if(!live() || !ready())throw Error('Space preparation was interrupted; any initial terminal was left untouched.');};
   const wait=async read=>{for(let i=0;i<80;i++){check();const value=read();if(value)return value;await cx.sleep(100);}throw Error('Start was not acknowledged; the initial terminal was left in place.');};
-  let id=null;
+  let id=null, asked=false;
   const current=()=>spaces().find(s=>s.id===id && (s.machine??null)===job.machine);
   const reveal=()=>{
     const active=spaces().find(s=>s.active), tab=active?.tabs.find(t=>t.active)?.id??null;
@@ -67,7 +67,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
     }
     check();
     const argv=windows ? ['cmd.exe','/d','/q'] : ['/bin/sh','-c','unset ENV BASH_ENV; exec /bin/sh -i'];
-    run('space.new',{machine:job.machine??'',...(job.folder?{folder:job.folder}:{}),tab:job.token,argv,focus:false});
+    run('space.new',{machine:job.machine??'',...(job.folder?{folder:job.folder}:{}),tab:job.token,argv,focus:false});asked=true;
     const space=await wait(()=>{
       const matches=spaces().filter(s=>!prior.has(s.id) && (s.machine??null)===job.machine && s.tabs.some(t=>t.name===job.token));
       return matches.length===1 ? matches[0] : null;
@@ -108,6 +108,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
     // No rollback/kill/retry: retain the terminal, including any profile-started work.
     const bootstrap=current()?.tabs.find(t=>t.name===job.token);
     if(bootstrap && ready()) run('tab.rename',{id:bootstrap.id,name:''});
+    else if(asked && (bootstrap || !current())) rememberLateSpaceTag(job.machine,job.token);
     reveal();throw error;
   }
 }
