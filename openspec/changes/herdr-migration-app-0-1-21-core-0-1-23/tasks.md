@@ -8,11 +8,11 @@
 
 ## 3. Palette exception
 
-- [ ] 3.1 Rebase or explicitly retain the palette exception using reviewed originals, native action parity and guarded patch applicability. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
+- [x] 3.1 Rebase or explicitly retain the palette exception using reviewed originals, native action parity and guarded patch applicability. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
 
 ## 4. Feedback exception
 
-- [ ] 4.1 Rebase or explicitly retain the feedback exception using reviewed originals, native action parity and guarded patch applicability. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
+- [x] 4.1 Rebase or explicitly retain the feedback exception using reviewed originals, native action parity and guarded patch applicability. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
 
 ## 5. Stock provenance and remaining checks
 

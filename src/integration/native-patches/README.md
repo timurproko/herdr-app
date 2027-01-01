@@ -73,6 +73,17 @@ keybindings or opt-ins, and must later be retired through guarded current-origin
 restoration without touching feedback. The person receives it through ordinary
 customization Update; no deployment or restart is part of the source review.
 
+## Reviewed 0.1.21 palette rebase
+
+`main-0.1.21.js` rebases the Custom renderer onto the pinned v0.1.21 stock
+(`original-0.1.21.js`, raw LF, and `original-0.1.21-windows.js`, the same source
+rendered with CRLF). It keeps the 0.1.18 manifest discovery, Mod group and hotkey
+display, and takes the 0.1.21 theme choices and shortcut formatting from stock. The
+Windows original has no installed v0.1.21 byte comparison yet; it is enabled only by
+an exact byte match with the embedded stock, as every registered original is. Feedback
+needs no new original: its 0.1.21 source is byte-identical to the registered LF and CRLF
+originals. See `provenance.json` in each patch folder.
+
 ### Feedback
 
 `feedback/provenance.json` records pinned v0.1.16/v0.1.17 commits and raw LF and
