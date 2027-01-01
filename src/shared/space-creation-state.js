@@ -21,7 +21,7 @@ const LATE_TAGS = 'custom.late-space-tags';
 const taggedTab = l => machines().some(m => m.name === l.machine && m.layout === 'ready')
   ? spaces().filter(s => (s.machine ?? null) === l.machine).flatMap(s => s.tabs).find(t => t.name === l.tag) : undefined;
 export function rememberLateSpaceTag(machine, tag) {
-  setShared(LATE_TAGS, [...(shared(LATE_TAGS) ?? []), { machine, tag }].slice(-20));
+  setShared(LATE_TAGS, [...(shared(LATE_TAGS) ?? []).filter(l => l.tag !== tag), { machine, tag }].slice(-20));
 }
 // A space that appears after its request ended keeps no internal name and receives nothing else.
 export function clearLateSpaceTags(cx) {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
-async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null}={}) {
+async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null,disconnect=false,hang=null}={}) {
  let clock=1000,seq=0;
  const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
@@ -10,6 +10,8 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  let world=empty?[]:[origin,other],members=empty?[]:[{tab:'work',pane:'work-pane',terminal:'work-terminal',program:{agent:true}}];
  const ready=new Map([[null,'ready'],['pc2','ready']]);
  const clone=v=>JSON.parse(JSON.stringify(v));
+ // An interrupted request no longer protects its space from the ordinary lifecycle.
+ const interrupted=disconnect||Boolean(hang);
  function flush(){for(const[name,a]of pending.splice(0)){
   if(name==='space.new'){
    if(slow&&clock<1000+slow){pending.push([name,a]);continue;}
@@ -24,6 +26,7 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
    const launch=nativeSpaceLaunch(a.argv,{platform,remote:Boolean(a.machine),profile});nativeLaunches.push(launch);
    members.push({tab,pane:tab+'-pane',terminal:tab+'-terminal',...launch.terminal});
   }else if(name==='tab.new'){
+   if(disconnect)ready.set(machine,'unavailable');
    if(omitStart)continue;
    const s=world.find(s=>s.id===a.space);if(!s)continue;const tab=s.id+'-start';s.tabs.push({id:tab,name:'Start',active:false});members.push({tab,pane:tab+'-pane',mod:a.mod,terminal:null});
    if(changeShell)members.find(p=>p.tab===s.tabs[0].id).program={shell:false,agent:true};
@@ -36,9 +39,9 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
    if(closeFail)continue;
    s.tabs=s.tabs.filter(t=>t.id!==a.id);s.tabs[0].active=true;members=members.filter(p=>p.tab!==a.id);
   }else if(name==='tab.rename')world.flatMap(s=>s.tabs).find(t=>t.id===a.id).name=a.name;
-  else if(name==='tab.select'&&eager)world.forEach(s=>{if(s.tabs.some(t=>t.id===a.id))s.tabs.forEach(t=>t.active=t.id===a.id);});
+  else if(name==='tab.select'&&(eager||interrupted))world.forEach(s=>{if(s.tabs.some(t=>t.id===a.id))s.tabs.forEach(t=>t.active=t.id===a.id);});
   else if(name==='space.select')world.forEach(s=>s.active=s.id===a.id);
-  else if(name==='tab.move'||name==='tab.settle'){if(!a.id.startsWith('bystander'))assert.fail('Lifecycle must not edit a space during preparation');}
+  else if(name==='tab.move'||name==='tab.settle'){if(!a.id.startsWith('bystander')&&!interrupted)assert.fail('Lifecycle must not edit a space during preparation');}
   else assert.fail('Unexpected command '+name);
  }}
  const host={checking:()=>false,spaces:()=>world,panes:()=>members,machines:()=>[...ready].map(([name,layout])=>({name,layout})),window:()=>({platform}),
@@ -61,9 +64,11 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   const file=name==='creation'?'src/features/tabs/space-creation.js':name==='launches'?'src/features/tabs/profile-launches.js':'src/shared/'+name.slice(2);
   const m=exports?new vm.SyntheticModule(Object.keys(exports),function(){for(const[k,v]of Object.entries(exports))this.setExport(k,v);},{context}):new vm.SourceTextModule(fs.readFileSync(file,'utf8'),{context});
   cache.set(name,m);await m.link(load);return m;}
- const action=await load('./space-actions.js');await action.evaluate();const service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
+ const action=await load('./space-actions.js');await action.evaluate();let service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
  // eager: a job that waits for another one (Coordinator waiting for its space) needs both running.
  const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},sleep:async ms=>{clock+=ms;flush();
+  // A reload drops the running copy: its wait never resumes, and no catch runs.
+  if(hang?.(world,calls))return new Promise(()=>{});
   // The Coordinator job or the Start page request runs out while the space is still missing.
   if(expire&&clock>=4000){const what=expire;expire=null;
    if(what==='launch')sharedValues.set('custom.profile-launches',sharedValues.get('custom.profile-launches').map(j=>({...j,expiresAt:clock})));
@@ -75,6 +80,9 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const request=folder=>{const accepted=action.namespace.requestSpaceStart({machine, ...(folder?{folder}:{})});sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:true});return accepted;};
  const start=()=>service.namespace.startSpaceCreations({},cx);
  if(!unmounted)start();
+ // Start the queued request, let it run until it hangs, then mount a fresh copy.
+ const abandon=async()=>{jobs.splice(0).forEach(fn=>fn());await new Promise(setImmediate);};
+ const reload=async()=>{hang=null;values.clear();cache.delete('creation');service=await load('creation');await service.evaluate();};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0).map(fn=>fn()));flush();};
  // The tab bar's runner with the job the + menu queues when no space is open.
  const coordinator=async()=>{
@@ -84,7 +92,7 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   return sharedValues.get('custom.profile-launches')[0];
  };
  const render=async()=>{(await load('launches')).namespace.startProfileLaunches({},cx);await drain();};
- return {request,start,drain,coordinator,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+ return {request,start,abandon,reload,elapse:ms=>{clock+=ms;},drain,coordinator,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
   setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
@@ -206,6 +214,41 @@ for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const 
  assert.equal(h.notices.length,startPage?2:1);
  if(expire&&!startPage)assert.ok(h.now()-began<6000,'Expiry ended the wait');
  const notices=h.notices.length;await lateSpace(h);assert.equal(h.notices.length,notices);
+}
+// A machine that is not ready keeps the tag: it is renamed once, when the machine is back.
+async function reconnect(h,machine){
+ h.ready.set(machine,'unavailable');await h.render();await h.render();
+ assert.equal(tagged(h).length,1,'The tag stays while the machine is not ready');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,0);
+ h.ready.set(machine,'ready');await h.render();await h.render();
+ assert.equal(tagged(h).length,0,'The late space keeps no internal name');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1,'Renamed once');
+}
+for(const machine of [null,'pc2']){
+ // Disconnected during the swap: the space is known, but cannot be renamed yet.
+ const h=await harness({machine,empty:true,disconnect:true});h.request();h.setStart(true);h.start();await h.drain();
+ assert.equal(h.action.spaceCreations()[0].phase,'failed');
+ await reconnect(h,machine);
+ // Disconnected after the request gave up, before its space appeared.
+ const late=await harness({machine,empty:true,eager:true,slow:40000});late.request();late.setStart(true);late.start();await late.drain();
+ late.ready.set(machine,'unavailable');await late.advance();await late.advance();
+ await reconnect(late,machine);
+}
+// A reload interrupts a sent request: before its space appears, or during the swap.
+for(const machine of [null,'pc2'])for(const arrived of [false,true]){
+ const h=await harness({machine,empty:true,...(arrived?{omitStart:true,hang:world=>world.length>0}:{slow:40000,hang:(_world,calls)=>calls.some(([n])=>n==='space.new')})});
+ h.request();h.setStart(true);h.start();await h.abandon();
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);
+ await h.reload();h.start();await h.render();
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,0,'A request that still holds its lease keeps its tag');
+ assert.equal(h.notices.length,0);
+ h.elapse(2100);h.start();await h.drain();
+ assert.equal(h.notices.length,1);assert.match(h.notices[0].body,/was interrupted/);
+ if(!arrived){h.elapse(40000);await h.drain();}
+ await h.render();await h.render();
+ assert.equal(h.world().length,1);assert.equal(tagged(h).length,0,'An interrupted space keeps no internal name');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1,'Renamed once');
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
 }
 // Selecting another space while the new one opens ends the wait at once and releases the job.
 for(const startPage of [true,false]){
