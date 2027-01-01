@@ -32,7 +32,10 @@ function enqueue(space,machine,request){
 }
 export function launchCoordinator(spaceId,machine){
   const space=spaces().find(s=>s.active&&s.id===spaceId&&(s.machine??null)===machine);
-  if(space)enqueue(space,machine,{kind:'coordinator',name:'Coordinator'});
+  const request={kind:'coordinator',name:'Coordinator'};
+  if(space)enqueue(space,machine,request);
+  // With no space open, the tab bar opens one first and starts Coordinator there.
+  else if(!spaceId&&!spaces().some(s=>s.active))enqueue(null,machine,{...request,newSpace:true});
 }
 export function launchSpaceProfile(profile,spaceId,machine){
   const space=spaces().find(s=>s.active&&s.id===spaceId&&(s.machine??null)===machine);

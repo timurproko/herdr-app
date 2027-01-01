@@ -2,8 +2,8 @@
 
 ## 1. Coordinator stays available with no open space
 
-- [ ] 1.1 Enable the + menu's Coordinator row and C shortcut when no space is active, and queue one Coordinator request marked as needing a new space.
-- [ ] 1.2 Cover the enabled row, the shortcut, repeats and disabled Crew with no space in `tests/space-start.test.mjs`.
+- [x] 1.1 Enable the + menu's Coordinator row and C shortcut when no space is active, and queue one Coordinator request marked as needing a new space.
+- [x] 1.2 Cover the enabled row, the shortcut, repeats and disabled Crew with no space in `tests/space-start.test.mjs`.
 
 ## 2. Coordinator starts in a newly opened space
 

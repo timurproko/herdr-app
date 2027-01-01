@@ -147,6 +147,22 @@ press('c');press('c');assert.equal(dismissed,1);assert.equal(state['custom.profi
 state['custom.profile-launches']=[];press('1');assert.equal(state['custom.profile-launches'][0].profile,'a1');
 state['custom.profile-launches']=[];find(popup(),'new-menu-coordinator').attrs.on_click[0]({},keyCx);assert.equal(state['custom.profile-launches'][0].kind,'coordinator');
 state['custom.profile-launches']=[];crewOn=false;press('c');assert.equal(state['custom.profile-launches'].length,0);
+// With no space open, the row and C stay enabled and queue one request that needs a new space.
+const openSpaces=world,directory=mocks['./directory.js'],warm=directory.warmSpaceStartFolder;
+world=[];directory.warmSpaceStartFolder=async s=>{assert.equal(s,undefined);};cache.delete('menu');
+const emptyMenu=await load('menu');await emptyMenu.evaluate();
+const emptyPopup=()=>{const v=new emptyMenu.namespace.default();v.init({},cx);return v.render();};
+crewOn=true;let empty=emptyPopup();
+const emptyJob=()=>{const [queued,...rest]=state['custom.profile-launches'];assert.equal(rest.length,0);
+  assert.deepEqual([queued.kind,queued.newSpace,queued.space,queued.originTab,queued.machine],['coordinator',true,null,null,null]);};
+const dismissedBefore=dismissed;
+empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);assert.equal(dismissed,dismissedBefore+1);emptyJob();
+state['custom.profile-launches']=[];find(empty,'new-menu-coordinator').attrs.on_click[0]({},keyCx);emptyJob();
+empty=emptyPopup();find(empty,'new-menu-coordinator').attrs.on_click[0]({},keyCx);empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);emptyJob();
+state['custom.profile-launches']=[];crewOn=false;
+empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);assert.equal(state['custom.profile-launches'].length,0);
+assert.equal(find(emptyPopup(),'new-menu-coordinator'),undefined);
+world=openSpaces;directory.warmSpaceStartFolder=warm;
 items.pop(); tree = view.render();
 const before = calls.length, queued = state['custom.profile-launches'].length;
 world[0].active = false;

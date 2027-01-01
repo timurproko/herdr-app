@@ -37,7 +37,7 @@ export default class NewMenu extends View {
   // First installation only: retain a fixed viewport while the initial catalog loads.
   cx.spawn(async cx=>{try{this.items=await loadProfiles(this.machine);}catch{this.failed=true;}finally{this.loading=false;}cx.notify();});
  }
- canCoordinate(){return this.coordinator&&pluginGateReady('crew.coordinator')&&Boolean(this.activeSpace())&&!pendingSpaceProfile(this.space,this.machine,true);}
+ canCoordinate(){return this.coordinator&&pluginGateReady('crew.coordinator')&&this.scopeValid()&&!pendingSpaceProfile(this.space,this.machine,true);}
  activeSpace(){return spaces().find(s=>s.active&&s.id===this.space&&(s.machine??null)===this.machine);}
  scopeValid(){return this.space?Boolean(this.activeSpace()):!spaces().some(s=>s.active);}
  launch(profile){
