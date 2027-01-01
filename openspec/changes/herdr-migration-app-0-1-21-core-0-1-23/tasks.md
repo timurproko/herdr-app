@@ -1,10 +1,10 @@
 ## 1. Public host contracts
 
-- [ ] 1.1 Adapt the facade and consuming modules to changed public API signatures and command contracts, recording the reviewed host evidence. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
+- [x] 1.1 Adapt the facade and consuming modules to changed public API signatures and command contracts, recording the reviewed host evidence. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
 
 ## 2. Document compatibility
 
-- [ ] 2.1 Review App and Core document changes and preserve generation, shape, identity, CAS, routing and metadata partial-success safety. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
+- [x] 2.1 Review App and Core document changes and preserve generation, shape, identity, CAS, routing and metadata partial-success safety. Use the file-specific evidence and verification commands in upstream/migrations/app-0.1.21-core-0.1.23/report.md.
 
 ## 3. Palette exception
 

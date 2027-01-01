@@ -1,7 +1,8 @@
 // Pure delivery/report rendering. Candidate evidence is never reviewed permission.
 import {releaseIdentity,parseIdentity,safePath} from './herdr-upgrade-releases.mjs';
 export const migrationBranch=identity=>`chore/herdr-${releaseIdentity(parseIdentity(identity))}`;
-export const migrationChange=identity=>`herdr-migration-${releaseIdentity(parseIdentity(identity))}`;
+// OpenSpec change IDs are lowercase hyphenated words: the delivery check refuses dots in a version.
+export const migrationChange=identity=>`herdr-migration-${releaseIdentity(parseIdentity(identity)).replaceAll('.', '-')}`;
 export const migrationRoot=identity=>`upstream/migrations/${releaseIdentity(parseIdentity(identity))}`;
 export const MIGRATION_OUTCOMES=Object.freeze([
   'Adapt the facade and consuming modules to changed public API signatures and command contracts, recording the reviewed host evidence.',
