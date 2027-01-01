@@ -32,7 +32,7 @@ const host={openOverlay:spec=>overlays.push(spec),shared:key=>state.get(key),set
 }};
 // The tab bar's launcher and the A1 colors plugin, loaded as packaged in the Tabs mod:
 // Tabs only passes argv through plugins ('profile.launch'); the color comes from the plugin.
-const entry={namespace:await loadMod({host,mod:'custom-tabs',globals:{Date},modules:{'profile-launches.js':'src/features/tabs/profile-launches.js','space-color-state.js':'src/shared/space-color-state.js'},
+const entry={namespace:await loadMod({host,mod:'custom-tabs',globals:{Date},modules:{'space-actions.js':{requestSpaceStart(){}},'profile-launches.js':'src/features/tabs/profile-launches.js','space-color-state.js':'src/shared/space-color-state.js'},
   entry:'export * from "./profile-launches.js"; export { startupColorCandidate } from "./plugins/a1-colors/launch-color.js";'})};
 const job={token:'fixture',profile:'custom-fixture-a1',name:'A1',phase:'queued',expiresAt:Date.now()+60000,machine:'pc2',space:'pc2/space',originTab:'pc2/origin',argv:['a1'],shell:['bash'],cwd:'/remote/project'};
 async function launch(value=job){requests=[];state.set('custom.profile-launches',[{...value}]);const tasks=[],cx={spawn:fn=>tasks.push(fn),sleep:async()=>{}};entry.namespace.startProfileLaunches({},cx);while(tasks.length)await tasks.shift()(cx);return requests[0];}

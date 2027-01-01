@@ -12,7 +12,8 @@ The + menu is a short-lived popup. The mounted tab bar owns startup jobs and sta
 
 - The popup queues the usual Coordinator job, marked as needing a new space on the menu's machine. The popup cannot wait: it closes when the row is chosen.
 - The tab bar's job runner calls the existing New space request, so the Start page preference, folder choice and refusals behave as for New space.
-- The runner waits until the new space is the active one and its creation has finished (with the Start page on: the Start tab has replaced the initial terminal), binds the job to that space and tab, and continues through the unchanged Coordinator path.
+- The runner tags its request, so it binds only to its own space: with the Start page on it follows that request's progress until done or failed; off, the new space's first tab carries the tag until it is recognized. It then waits for that space to be active, binds the job to it and its tab, and continues through the unchanged Coordinator path.
+- The wait is shorter than the job's lifetime, and binding renews the lifetime for the choice dialog and launch. The job stays pending throughout, so no second one is admitted.
 
 Alternative rejected: a separate space creation or launcher for this case, which would duplicate both paths.
 

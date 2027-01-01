@@ -6,7 +6,7 @@ With Crew enabled and no space open, the + menu SHALL keep Coordinator and its C
 #### Scenario: Row or shortcut with no space
 - **WHEN** no space is open and the person chooses Coordinator or presses unmodified C in the + menu
 - **THEN** one space opens on the menu's machine, following the Start page preference as New space does
-- **AND** Coordinator starts in that space with the usual guards, choice and repair behavior
+- **AND** Coordinator starts in that space, and in no other, with the usual guards, choice and repair behavior
 
 #### Scenario: Repeated request
 - **WHEN** Coordinator is requested again while that request is still opening its space or starting

@@ -19,4 +19,4 @@ None.
 
 ## Impact
 
-`src/features/new-menu/main.js`, `src/shared/profile-actions.js`, `src/features/tabs/profile-launches.js` and their windowless tests. The Start page, the Crew gate and the managed launcher are unchanged.
+`src/features/new-menu/main.js`, `src/shared/profile-actions.js`, `src/features/tabs/profile-launches.js`, `src/features/tabs/space-creation.js`, `src/shared/space-actions.js` and their windowless tests. The Start page, the Crew gate and the managed launcher are unchanged.

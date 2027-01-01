@@ -44,7 +44,7 @@ try {
    },options);
    return {code:0,stdout:JSON.stringify({...reply,space:'space',tab:'new-tab'})};
   }};
- const {start}=await loadMod({host,modules:{'settings-dialog.js':{openSettings:()=>assert.fail('unexpected repair')},'profile-launches.js':'src/features/tabs/profile-launches.js','plugins.js':{
+ const {start}=await loadMod({host,mod:'custom-tabs',modules:{'space-actions.js':{requestSpaceStart(){}},'settings-dialog.js':{openSettings:()=>assert.fail('unexpected repair')},'profile-launches.js':'src/features/tabs/profile-launches.js','plugins.js':{
   pluginGateReady:()=>false,pluginTransform:async(_name,argv)=>argv,
   pluginGate:async()=>gateOK?{ok:true,value:{cwd:'C:/crew-home',labels:{'custom.crew.home':'fixture'},env:{PATH:'C:/crew-bin;C:/base',CREW_HOME:'fixture'}}}:{ok:false,reason:'Required coordinator refusal'}
  }},entry:'export {startProfileLaunches as start} from "./profile-launches.js";'});

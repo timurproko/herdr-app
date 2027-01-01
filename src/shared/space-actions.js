@@ -7,7 +7,9 @@ export { spaceCreations, saveSpaceCreations } from './space-creation-state.js';
 const refuse=body=>{spaceCreationNotice(body);return false;};
 // An opaque duplicate-admission key, never a persisted folder or executable job.
 function requestKey(value) { let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(36); }
-export function requestSpaceStart(args = {}) {
+// `tag` (`__custom-start-…`) lets a caller in Tabs recognize the space its own request opened:
+// it keys the Start page request, and otherwise names the new space's first tab.
+export function requestSpaceStart(args = {}, tag) {
   let token;
   try {
     const origin=spaces().find(s=>s.active), machine=args.machine === undefined ? origin?.machine??null : args.machine||null;
@@ -16,7 +18,7 @@ export function requestSpaceStart(args = {}) {
     // Native creation without argv is the historical terminal path. Do not send
     // it through the temporary shell/Start swap or require its receiver/queue.
     if (!spacePreferences().showStartPage) {
-      run('space.new', { machine:machine??'', ...(folder?{folder}:{}) });
+      run('space.new', { machine:machine??'', ...(folder?{folder}:{}), ...(tag?{tab:tag}:{}) });
       return true;
     }
     const state=creationProgress(), now=Date.now();
@@ -25,7 +27,7 @@ export function requestSpaceStart(args = {}) {
     const pending=state.requests.filter(j=>j.until>now && ['queued','starting'].includes(j.phase));
     if (pending.some(j=>j.key===key)) return refuse('A space is already being opened.');
     if (pending.length>=16) return refuse('Too many spaces are opening. Try again shortly.');
-    token=`__custom-start-${now.toString(36)}-${Math.random().toString(36).slice(2)}`;
+    token=tag??`__custom-start-${now.toString(36)}-${Math.random().toString(36).slice(2)}`;
     const job={token,receiver:state.receiver.id,machine,folder,origin:origin?.id??null,
       originTab:origin?.tabs.find(t=>t.active)?.id??null,until:now+SPACE_CREATION_LIFETIME};
     const command=SPACE_CREATION_PREFIX+JSON.stringify(job);

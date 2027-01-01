@@ -7,5 +7,5 @@
 
 ## 2. Coordinator starts in a newly opened space
 
-- [ ] 2.1 Have the tab bar's runner open the space through the New space request, wait for it, then continue the Coordinator launch there.
-- [ ] 2.2 Cover Start page on and off, a refused space request and a space that never appears in windowless launch tests.
+- [x] 2.1 Have the tab bar's runner open the space through the New space request, wait for it, then continue the Coordinator launch there.
+- [x] 2.2 Cover Start page on and off, a refused space request and a space that never appears in windowless launch tests.

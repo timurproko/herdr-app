@@ -163,6 +163,20 @@ state['custom.profile-launches']=[];crewOn=false;
 empty.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);assert.equal(state['custom.profile-launches'].length,0);
 assert.equal(find(emptyPopup(),'new-menu-coordinator'),undefined);
 world=openSpaces;directory.warmSpaceStartFolder=warm;
+// A pending profile launch with no space blocks the row, as it blocks the request itself.
+crewOn=true;state['custom.profile-launches']=[{token:'profile',profile:'a1',phase:'queued',expiresAt:Date.now()+60000,machine:null,space:null}];
+world=[];directory.warmSpaceStartFolder=async()=>{};
+const blockedMenu=new emptyMenu.namespace.default();blockedMenu.init({},cx);
+assert.equal(blockedMenu.canCoordinate(),false);
+const dismissedWhileBlocked=dismissed;blockedMenu.render().attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);
+assert.equal(dismissed,dismissedWhileBlocked);assert.equal(state['custom.profile-launches'].length,1);
+world=openSpaces;directory.warmSpaceStartFolder=warm;
+// C again once the new space exists, before the job is bound to it: nothing more is queued.
+crewOn=true;state['custom.profile-launches']=[{token:'opening',kind:'coordinator',newSpace:true,phase:'starting',expiresAt:Date.now()+60000,machine:'pc2',space:null,originTab:null}];
+const onNewSpace=popup();onNewSpace.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);find(onNewSpace,'new-menu-coordinator').attrs.on_click[0]({},keyCx);
+const startView=view.render();startView.attrs.on_key_down[0]({key:'c',modifiers:{}},keyCx);find(startView,'space-start-coordinator').attrs.on_click[0]();
+assert.deepEqual(state['custom.profile-launches'].map(j=>j.token),['opening']);
+state['custom.profile-launches']=[];crewOn=false;
 items.pop(); tree = view.render();
 const before = calls.length, queued = state['custom.profile-launches'].length;
 world[0].active = false;
