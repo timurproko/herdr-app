@@ -150,7 +150,18 @@ After this change is merged into the repository default branch:
 Both the gate and the writer verify the successful manual default-branch probe,
 its job/step result and unchanged migration workflow/tool revision against the
 current default branch. Setting the enable variable alone is insufficient.
-Changes to that revision require a fresh no-write probe and a new recorded run ID.
+
+A merge that changes that revision (every accepted migration does, through its
+contracts, baselines and document adapter) leaves the recorded probe behind. The
+recorded run ID stays the manual activation and is never replaced. The gate and the
+writer then accept the newest successful no-write probe of this workflow on the
+default branch for the same files, manual or scheduled. When there is none, the next
+scheduled run, or a manual publish run without refresh or version overrides, renews
+it: its job runs as **Hosted no-write probe**, it publishes nothing, and its gate log
+says so. The run after it publishes. To publish sooner after such a merge, run a
+manual probe on the default branch. A run with refresh or version overrides cannot
+renew and fails, saying how to renew.
+
 A branch that advances during evaluation is refused; rerun rather than publishing
 stale results. A probe on a refresh branch or with explicit version overrides is
 diagnostic only and cannot activate publication. No live probe or proposal was
