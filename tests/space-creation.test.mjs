@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
-async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null,disconnect=false,hang=null,rerender=false}={}) {
+async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null,disconnect=false,hang=null,rerender=false,gateHang=false,stall=null}={}) {
  let clock=1000,seq=0;
  const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
@@ -12,6 +12,9 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const clone=v=>JSON.parse(JSON.stringify(v));
  // An interrupted request no longer protects its space from the ordinary lifecycle.
  const interrupted=disconnect||Boolean(hang);
+ // Timers of the Tabs copy; a reload drops them.
+ const timers=[];let resume=null,rendering=false;
+ const tick=()=>{for(const t of timers.splice(0)){if(t.dead)continue;if(t.at<=clock)t.fn();else timers.push(t);}};
  function flush(){for(const[name,a]of pending.splice(0)){
   if(name==='space.new'){
    if(slow&&clock<1000+slow){pending.push([name,a]);continue;}
@@ -46,8 +49,8 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  }}
  const host={checking:()=>false,spaces:()=>world,panes:()=>members,machines:()=>[...ready].map(([name,layout])=>({name,layout})),window:()=>({platform}),
  readTextFile:async()=>'fixture worker',appHome:()=>'C:/app',
- shared:key=>sharedValues.get(key),setShared:(key,value)=>sharedValues.set(key,clone(value)),focused:()=>null,
- notify:n=>notices.push(n),exec:async(command,args,options)=>{execs.push({command,args,options});
+ shared:key=>sharedValues.get(key),setShared:(key,value)=>{assert.ok(!rendering,'No shared write during render');sharedValues.set(key,clone(value));},focused:()=>null,
+ notify:n=>{assert.ok(!rendering,'No notice during render');notices.push(n);},exec:async(command,args,options)=>{execs.push({command,args,options});
   if(command==='node'){const request=JSON.parse(args.at(-1)),space=world.find(s=>s.id===(options.on?options.on+'/':'')+request.space);
    space.tabs.push({id:(options.on?options.on+'/':'')+'coordinator',name:'Coordinator',active:false});
    return {code:0,stdout:JSON.stringify({ok:true,space:request.space,tab:'coordinator'})};}
@@ -57,6 +60,7 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const context=vm.createContext({sessionStorage:memory,Date:class extends Date{static now(){return clock;}},Math,window:{refresh(){}}}),cache=new Map();
  const managed={home:'D:\\Crew',revision:'a'.repeat(64),choiceToken:'b'.repeat(64)},gates=[];
  const mocks={'./plugins.js':{pluginGateReady:()=>true,pluginTransform:async(_n,argv)=>argv,pluginGate:async(_n,context)=>{gates.push(context);
+  if(gateHang)return new Promise(()=>{});
   if(answer){clock+=answer;assert.ok(context.isCurrent(),'The job outlives the space wait and the choice dialog');}
   return {ok:true,plugin:'crew',value:{cwd:managed.home,managed,env:{PATH:'C:/crew'}}};}},
   './settings-dialog.js':{openSettings(){assert.fail('Unexpected repair');}},'./host.js':host,'./directory.js':{spaceDirectory:s=>({cwd:s.folder}),rememberSpaceDirectory(){}}};
@@ -66,7 +70,9 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   cache.set(name,m);await m.link(load);return m;}
  const action=await load('./space-actions.js');await action.evaluate();let service=await load('creation');await service.evaluate();const lifecycle=await load('./space-lifecycle.js');await lifecycle.evaluate();
  // eager: a job that waits for another one (Coordinator waiting for its space) needs both running.
- const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},sleep:async ms=>{clock+=ms;flush();
+ const cx={notify(){},spawn:fn=>{if(!eager)return jobs.push(()=>fn(cx));const run=Promise.resolve().then(()=>fn(cx));jobs.push(()=>run);},timer:{after:(ms,fn)=>{const t={at:clock+ms,fn};timers.push(t);return{cancel:()=>{t.dead=true;}};}},sleep:async ms=>{clock+=ms;flush();tick();
+  // A suspended computer or a stalled UI: this wait resumes only when the test says so.
+  if(stall&&!resume&&stall(world,calls))return new Promise(done=>{resume=done;});
   // A reload drops the running copy: its wait never resumes, and no catch runs.
   if(hang?.(world,calls))return new Promise(()=>{});
   // The Coordinator job or the Start page request runs out while the space is still missing.
@@ -82,7 +88,7 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const start=()=>service.namespace.startSpaceCreations({},cx);
  if(!unmounted)start();
  // Start the queued request, let it run until it hangs, then mount a fresh copy.
- const abandon=async()=>{jobs.splice(0).forEach(fn=>fn());await new Promise(setImmediate);jobs.length=0;};
+ const abandon=async()=>{jobs.splice(0).forEach(fn=>fn());await new Promise(setImmediate);jobs.length=0;timers.length=0;};
  const reload=async()=>{hang=null;values.clear();cache.delete('creation');cache.delete('launches');service=await load('creation');await service.evaluate();};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0).map(fn=>fn()));flush();};
  // The tab bar's runner with the job the + menu queues when no space is open.
@@ -94,8 +100,11 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  };
  const job=()=>sharedValues.get('custom.profile-launches')[0];
  const coordinator=async()=>{await launch();await drain();await drain();return job();};
- const render=async()=>{(await mount()).namespace.startProfileLaunches({},cx);await drain();};
- return {request,start,abandon,reload,elapse:ms=>{clock+=ms;},drain,coordinator,launch,job,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+ const render=async()=>{const launches=await mount();rendering=true;try{launches.namespace.startProfileLaunches({},{...cx,spawn:fn=>jobs.push(()=>Promise.resolve().then(()=>fn(cx)))});}finally{rendering=false;}await drain();};
+ // Start a job, let it stall, and render from a second copy before it resumes.
+ const stalled=async()=>{await launch();await new Promise(setImmediate);const own=jobs.splice(0);assert.ok(resume);return {resume:async()=>{resume();jobs.push(...own);await drain();}};};
+ const dropTimers=()=>{timers.length=0;};
+ return {request,start,abandon,reload,elapse:ms=>{clock+=ms;},drain,coordinator,launch,job,render,stalled,dropTimers,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
   setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
@@ -254,7 +263,7 @@ for(const machine of [null,'pc2'])for(const arrived of [false,true]){
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
 }
 // A reload interrupts Coordinator after it sent space.new: before its space appears, or after.
-for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const arrived of [false,true])for(const gone of [2100,70000]){
+for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const arrived of [false,true])for(const gone of [5100,70000]){
  const h=await harness({machine,empty:true,eager:true,...(arrived?{omitStart:true,hang:world=>world.length>0}:{slow:100000,hang:(_world,calls)=>calls.some(([n])=>n==='space.new')})});
  h.setStart(startPage);await h.launch();await h.abandon();
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);
@@ -263,14 +272,14 @@ for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const 
  assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,0);assert.equal(h.notices.length,0);
  h.elapse(gone);await h.render();
  assert.equal(h.job().phase,'failed');assert.ok(h.job().expiresAt<=h.now()+1000,'The job is released');
- assert.ok(h.notices.some(n=>/Coordinator was not started/.test(n.body)));
- // With the Start page on, the creation request hands over its own tag.
+ assert.match(h.notices.at(-1).body,/Coordinator was not started/);
+ // With the Start page on, the creation request hands over its own tag, without a second notice.
  h.start();await h.drain();
  if(!arrived){h.elapse(100000);await h.drain();}
  await h.render();await h.render();
  assert.equal(h.world().length,1);assert.equal(tagged(h).length,0,'An interrupted space keeps no internal name');
  assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1,'Renamed once');
- assert.equal(h.notices.length,startPage?2:1,'Reported once');
+ assert.equal(h.notices.length,1,'Reported once');
  assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
 }
@@ -279,6 +288,34 @@ for(const machine of [null,'pc2'])for(const startPage of [true,false]){
  const h=await harness({machine,empty:true,eager:true,rerender:true,slow:startPage?5000:30000});h.setStart(startPage);
  const job=await h.coordinator();
  assert.equal(job.phase,'done');assert.equal(h.notices.length,0);assert.equal(h.gates.length,1);assert.equal(tagged(h).length,0);
+}
+// A reload after the space is bound, during the Crew gate or its choice dialog, releases the job too.
+for(const machine of [null,'pc2'])for(const startPage of [true,false]){
+ const h=await harness({machine,empty:true,eager:true,gateHang:true});h.setStart(startPage);
+ await h.launch();await h.abandon();
+ assert.equal(h.gates.length,1);assert.equal(h.job().newSpace,false);
+ await h.reload();h.start();await h.render();
+ assert.equal(h.job().phase,'starting');assert.equal(h.notices.length,0);
+ h.elapse(5100);await h.render();h.start();await h.drain();
+ assert.equal(h.job().phase,'failed','A new Coordinator request is accepted again');assert.ok(h.job().expiresAt<=h.now()+1000);
+ assert.equal(h.notices.length,1);assert.match(h.notices[0].body,/Coordinator was not started/);
+ assert.equal(h.execs.filter(e=>e.command==='node').length,0);assert.equal(tagged(h).length,0);
+}
+// A stall longer than the lease: a running job renews before the second copy gives up on it.
+for(const machine of [null,'pc2']){
+ const h=await harness({machine,empty:true,eager:true,stall:(_world,calls)=>calls.some(([n])=>n==='space.new')});h.setStart(false);
+ const running=await h.stalled();h.elapse(20000);await h.render();
+ assert.equal(h.job().phase,'starting','The running job is kept');await running.resume();
+ assert.equal(h.job().phase,'done');assert.equal(h.notices.length,0);assert.equal(h.gates.length,1);assert.equal(tagged(h).length,0);
+}
+// If it is released all the same, the resumed loop stops quietly.
+for(const machine of [null,'pc2']){
+ const h=await harness({machine,empty:true,eager:true,slow:40000,stall:(_world,calls)=>calls.some(([n])=>n==='space.new')});h.setStart(false);
+ const running=await h.stalled();h.dropTimers();h.elapse(20000);await h.render();
+ assert.equal(h.job().phase,'failed');await running.resume();
+ assert.equal(h.notices.length,1,'One notice');assert.match(h.notices[0].body,/Coordinator was not started/);
+ h.elapse(40000);await h.drain();await h.render();await h.render();
+ assert.equal(tagged(h).length,0);assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
 }
 // Selecting another space while the new one opens ends the wait at once and releases the job.
 for(const startPage of [true,false]){

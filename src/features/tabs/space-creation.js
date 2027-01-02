@@ -1,7 +1,7 @@
 // Interim host gap, intentionally isolated here. Replace with native mod-only
 // space creation when available. Fixed inner argv does NOT bypass the native
 // interactive/login wrapper: the user's shell profiles still run first.
-import { spaces, panes, machines, window, exec, run, checking } from './host.js';
+import { spaces, panes, machines, window, exec, run, shared, checking } from './host.js';
 import { spaceCreations, saveSpaceCreations, creationProgress, saveCreationProgress, spaceCreationNotice, rememberLateSpaceTag, SPACE_CREATION_PREFIX, SPACE_CREATION_LIFETIME } from './space-creation-state.js';
 const START = 'custom-space-start';
 // A fresh runtime identity: persisted progress never authorizes a new owner.
@@ -115,6 +115,7 @@ export async function createSpaceAtStart(job,cx,live,record) {
   }
 }
 
+const awaitedByLaunch=tag=>(shared('custom.profile-launches')??[]).some(j=>j.newSpace && `__custom-start-${j.token}`===tag);
 export function startSpaceCreations(_owner,cx) {
   if(checking() || !cx?.spawn) return;
   const now=Date.now(), state=creationProgress();
@@ -123,10 +124,12 @@ export function startSpaceCreations(_owner,cx) {
   // receiver live without publishing a new timestamp on every 250ms tick.
   const renew=state.receiver?.id!==RECEIVER || state.receiver.until-now<=750;
   if(renew)state.receiver={id:RECEIVER,until:now+2000};
-  const requestCount=state.requests.length, unfinished=[];let interrupted=false;
+  const requestCount=state.requests.length, unfinished=[];let interrupted=false, unreported=false;
   state.requests=state.requests.filter(j=>pending(j) || j.until>now).map(j=>{
     if(pending(j) && (j.receiver!==RECEIVER || j.until<=now)) {
-      interrupted=true;if(j.sent)unfinished.push(j);
+      // After a reload, a Coordinator job waiting on this request reports the interruption itself.
+      interrupted=true;unreported||=j.receiver===RECEIVER || !awaitedByLaunch(j.token);
+      if(j.sent)unfinished.push(j);
       return {...j,phase:'failed',until:now+1000};
     }
     return j;
@@ -134,7 +137,7 @@ export function startSpaceCreations(_owner,cx) {
   if(renew || interrupted || state.requests.length!==requestCount)saveCreationProgress(state);
   // Only requests that have just ended: a running one still finds its space by this tag.
   for(const j of unfinished)rememberLateSpaceTag(j.machine,j.token);
-  if(interrupted)spaceCreationNotice('Opening a space was interrupted. Check spaces before trying again.');
+  if(unreported)spaceCreationNotice('Opening a space was interrupted. Check spaces before trying again.');
   for(const job of spaceCreations()) {
     if(job.receiver!==RECEIVER || job.phase!=='queued')continue;
     const ticket=creationProgress().requests.find(j=>j.token===job.token);
