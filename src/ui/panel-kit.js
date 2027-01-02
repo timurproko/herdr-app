@@ -3,7 +3,7 @@
 // the whole app uses; Settings has its own kit (settings-kit.js).
 import { div, svg } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
-import { U, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { U, menuSurface, menuWidth, menuHeading, menuRow, menuSeparator, MENU, menuFootprint, iconButton, dropdown, dropdownPlacement, pillTrigger, pillMenu, dialogSurface, dialogHeader, dialogBody, description, buttonGroup } from './ui.js';
 export { tag } from './ui.js';
 
 // Usage and sidebar add actions share the same quiet row, not card styling.
@@ -141,7 +141,8 @@ export function optionsPopover(t,{id,triggerId,label,focus,triggerFocus,state,pr
 }
 
 // A question before something that cannot be undone here: title, what happens, what it
-// applies to, then Cancel and the action (80px each). Escape cancels, Enter confirms.
+// applies to, then Cancel and the action: one width, 80px or the longer label's. Escape
+// cancels, Enter confirms.
 export function confirmDialog(t, { id, title, body, subject = null, confirm, confirmEnabled = true, confirmDanger = false, focus = null, onCancel, onConfirm }) {
   return dialogSurface(t, v_flex()).id(id).overflow_hidden().when(Boolean(focus), el => el.track_focus(focus))
     .on_key_down((e, cx) => {
@@ -155,8 +156,10 @@ export function confirmDialog(t, { id, title, body, subject = null, confirm, con
       .child(description(t, body))
       .when(Boolean(subject), el => el.child(div().text_size(U.meta).text_color(t.foreground).child(subject))))
     .child(h_flex().p(16).gap(8).justify_end().border_t(1).border_color(t.border)
-      .child(button(t, `${id}-cancel`, 'Cancel', (_e, cx) => onCancel(cx)).w(80))
-      .child(button(t, `${id}-confirm`, confirm, (_e, cx) => onConfirm(cx), { primary: true, danger: confirmDanger, enabled: confirmEnabled }).w(80)));
+      .children(buttonGroup(t, [
+        { id: `${id}-cancel`, label: 'Cancel', onClick: (_e, cx) => onCancel(cx) },
+        { id: `${id}-confirm`, label: confirm, onClick: (_e, cx) => onConfirm(cx), primary: true, danger: confirmDanger, enabled: confirmEnabled },
+      ]).map(control => control.min_w(80))));
 }
 
 // A dropdown that reads as text (an account's email with a chevron) rather than a field.

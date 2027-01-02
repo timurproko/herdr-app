@@ -1,6 +1,6 @@
 import { div } from 'gpui-kit';
 import { h_flex, v_flex, InputState, Input, Scrollbar, Checkbox } from 'gpui-base';
-import { U, description, button, iconButton, itemHover, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
+import { U, description, button, buttonGroup, iconButton, itemHover, menuRow, dialogSurface, dialogHeader, dialogScrollFrame, dialogScrollBody, dialogScrollbar, searchField } from './ui.js';
 import { actionInput, checkboxMark, optionDropdown } from './settings-kit.js';
 import { M, modalFooter } from './modal-layout.js';
 
@@ -74,10 +74,10 @@ export function editor(t,p) {
       if(error){d.error=error;cx.notify();}else if(p.dialog===d)dismiss(p,cx);
     };
     const available=enabled&&(!p.busy||d.kind==='leave');
-    const control=button(t,`model-${id}`,label,activate,{primary,enabled:available});
-    const item=available?keyboardAction(control,t,activate):control;
-    if(danger)destructive=item.text_color(t.ansi1);
-    else actions.push(item);
+    // The footer is built once every action is known, so its buttons can share one width.
+    const spec={id:`model-${id}`,label,onClick:activate,primary,enabled:available,keyboard:available};
+    if(danger)destructive=spec;
+    else actions.push(spec);
     return activate;
   };
   const note=str=>bodyRows.push(description(t,str));
@@ -213,7 +213,13 @@ export function editor(t,p) {
     .when(!picker,e=>e.max_h(400)).overflow_y_scroll()
     .when(!!d.scroll,el=>el.track_scroll(d.scroll));
   const cancel=(_e,cx)=>{if(p.dialog===d)dismiss(p,cx);};
-  const cancelButton=button(t,'model-cancel',actions.length?'Cancel':'Done',cancel);
+  // Cancel and the actions beside it are one group: each as wide as the widest label.
+  // Delete stays apart on the left at its own width.
+  const keyed=(spec,control)=>spec.keyboard?keyboardAction(control,t,spec.onClick):control;
+  const specs=[{id:'model-cancel',label:actions.length?'Cancel':'Done',onClick:cancel,keyboard:picker},...actions];
+  const footerButtons=buttonGroup(t,specs.map(({keyboard,...spec})=>spec)).map((control,i)=>keyed(specs[i],control));
+  const destructiveButton=destructive&&keyed(destructive,
+    button(t,destructive.id,destructive.label,destructive.onClick,{enabled:destructive.enabled})).text_color(t.ansi1);
   return div().absolute().inset_0().bg('#00000077').flex().items_center().justify_center().on_mouse_down('left',(_e,cx)=>cx.stop_propagation())
     // Native list scrolling runs first. Don't pass edge or backdrop wheel events to Settings.
     .on_scroll_wheel((_e,cx)=>cx.stop_propagation())
@@ -227,6 +233,6 @@ export function editor(t,p) {
         .child(dialogScrollbar(Scrollbar.vertical(bodyId),{mode:'always'})))
       .when(Boolean(d.error),e=>e.child(description(t,d.error).px(16).text_color(t.blocked)))
       .child(modalFooter(t,h_flex()).gap(U.gap).justify_end()
-        .when(!!destructive,e=>e.child(destructive).child(div().flex_1()))
-        .child(picker?keyboardAction(cancelButton,t,cancel):cancelButton).children(actions)));
+        .when(!!destructive,e=>e.child(destructiveButton).child(div().flex_1()))
+        .children(footerButtons)));
 }

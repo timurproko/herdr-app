@@ -83,12 +83,18 @@ assert.ok(words(contextMenu(t, { id: 'h', prefix: 'h', items, heading: 'owner/re
   }
 }
 
-// Confirmation: Escape cancels, Enter confirms, both buttons 80 wide.
+// Confirmation: Escape cancels, Enter confirms, both buttons one width (80 or the longer label's).
 const asked = [];
 const dialog = confirmDialog(t, { id: 'd', title: 'Delete file?', body: 'It goes to the recycle bin.', subject: 'a.txt', confirm: 'Delete', onCancel: () => asked.push('cancel'), onConfirm: () => asked.push('confirm') });
 dialog.attrs.on_key_down[0]({ key: 'escape' }, cx); dialog.attrs.on_key_down[0]({ key: 'enter' }, cx);
 assert.deepEqual(asked, ['cancel', 'confirm']);
-assert.equal(find(dialog, 'd-cancel').attrs.w[0], 80); assert.equal(find(dialog, 'd-confirm').attrs.w[0], 80);
+for (const [id, own, other] of [['d-cancel', 'Cancel', 'Delete'], ['d-confirm', 'Delete', 'Cancel']]) {
+  const control = find(dialog, id), [shown, unseen] = control.kids[0].kids;
+  assert.equal(control.attrs.min_w[0], 80); assert.equal(control.attrs.w, undefined);
+  assert.deepEqual(shown.kids, [own]);
+  assert.ok(unseen.attrs.invisible); assert.equal(unseen.attrs.h[0], 0);
+  assert.deepEqual(unseen.kids.flatMap(line => line.kids), [other]);
+}
 assert.ok(words(dialog).includes('a.txt'));
 
 // Pending and empty messages differ only in copy, never in layout or ink.

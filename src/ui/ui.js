@@ -411,7 +411,25 @@ export function textButton(t, id, label, icon, onClick, { color = t.working, ena
     .on_click((e, cx) => { cx.stop_propagation(); if (enabled) onClick(e, cx); })
     .when(Boolean(icon), e => e.child(svg(icon).size(U.smallIcon))).child(label);
 }
-export function button(t, id, label, onClick, { primary = false, danger = false, success = false, enabled = true } = {}) {
+// Buttons that sit side by side as one choice (a dialog footer's Cancel and its action) share
+// one width: the widest label's. `peers` names the labels of the whole group; the others are
+// laid out unseen under this button's own label, so its width is theirs too and a longer
+// label widens every button instead of being clipped by a fixed width.
+function buttonLabel(label, peers) {
+  const others = [...new Set(peers ?? [])].filter(peer => peer && peer !== label);
+  if (!others.length) return label;
+  return div().flex().flex_col().items_center().flex_none()
+    .child(div().whitespace_nowrap().child(label))
+    .child(div().invisible().h(0).overflow_hidden().flex_none()
+      .children(others.map(peer => div().whitespace_nowrap().child(peer))));
+}
+// The buttons of one group, in order, all as wide as the widest. Each spec is button()'s
+// arguments by name: { id, label, onClick, primary, danger, success, enabled }.
+export function buttonGroup(t, specs) {
+  const peers = specs.map(spec => spec.label);
+  return specs.map(({ id, label, onClick, ...options }) => button(t, id, label, onClick, { ...options, peers }));
+}
+export function button(t, id, label, onClick, { primary = false, danger = false, success = false, enabled = true, peers = null } = {}) {
   return control(t).id(id).px(U.gutter).flex().items_center().justify_center().role("button").font_medium()
     .disabled(!enabled).when(!enabled, e => inactiveButton(e).opacity(0.4))
     .when(primary && !danger && !success, e => e.bg(t.solid).border_color(t.solid).text_color(t.solid_foreground))
@@ -422,7 +440,7 @@ export function button(t, id, label, onClick, { primary = false, danger = false,
     // Stop the press as well as the click: a button inside a reorderable card must not arm the
     // card's drag, whose release would then be swallowed by this click (see reorder.js `card`).
     .on_mouse_down('left', (_e, cx) => cx.stop_propagation())
-    .on_click((e, cx) => { cx.stop_propagation(); if (enabled) onClick(e, cx); }).child(label);
+    .on_click((e, cx) => { cx.stop_propagation(); if (enabled) onClick(e, cx); }).child(buttonLabel(label, peers));
 }
 // Dialogs share a title rail and a close action at the window's top-right.
 export function dialogHeader(t, title, close, tools) {

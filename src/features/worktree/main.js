@@ -6,7 +6,7 @@ import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, spaces, panes, exec, home } from "./host.js";
 import { liveTheme as theme } from "./look.js";
 import { requestSpaceStart } from './space-actions.js';
-import { U, dialogSurface, dialogHeader, dialogBody, field, button, searchField, dialogScrollFrame, dialogScrollbar, dialogScrollRow, emptyState } from "./ui.js";
+import { U, dialogSurface, dialogHeader, dialogBody, field, buttonGroup, searchField, dialogScrollFrame, dialogScrollbar, dialogScrollRow, emptyState } from "./ui.js";
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
   if (!s) return null;
@@ -338,8 +338,10 @@ export default class Worktree extends View {
         h_flex()
           .justify_end()
           .gap(U.gap)
-          .child(button(t, "wt-cancel", "Cancel", () => this.close()))
-          .child(button(t, "wt-submit", this.busy ? "Working…" : remove ? "Remove" : "Create", (_e, cx) => this.go(cx), { primary: true, enabled: !blocked && !this.busy })),
+          .children(buttonGroup(t, [
+            { id: "wt-cancel", label: "Cancel", onClick: () => this.close() },
+            { id: "wt-submit", label: this.busy ? "Working…" : remove ? "Remove" : "Create", onClick: (_e, cx) => this.go(cx), primary: true, enabled: !blocked && !this.busy },
+          ])),
       ));
   }
 }

@@ -2,7 +2,8 @@ import {element,loadMod} from '../../tools/plugin-harness.mjs';
 import {realUi} from './panel-kit.mjs';
 export {element};
 export const find=(n,id)=>n?.attrs?.id?.[0]===id?n:n?.kids?.map(c=>find(c,id)).find(Boolean);
-export const words=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(words);
+// Text a person can read: labels laid out unseen only to reserve width are not words.
+export const words=n=>typeof n==='string'?[n]:n?.attrs?.invisible?[]:(n?.kids??[]).flatMap(words);
 export async function formsHarness(host={},plugins=null,extraModules={}){
  const shared={},writes=[],jobs=[],inputs=[];
  const cx={notify(){},stop_propagation(){},open_url(){},focus_handle:()=>({focus(){}}),spawn:fn=>jobs.push(fn)};
