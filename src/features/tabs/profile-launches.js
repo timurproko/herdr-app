@@ -62,12 +62,54 @@ function managedCommand(plan, cwd) {
   return ['crew','coordinator','launch','--home',home,'--expect',revision,'--new','--choice',choiceToken];
 }
 
+const LAUNCHES = 'custom.profile-launches';
+const spaceTag = token => `__custom-start-${token}`;
+// A Coordinator job that asked for a new space holds a lease until it dispatches the
+// launch. A timer renews it through every wait; a reload drops the timer.
+const LEASE_MS = 5000, BEAT_MS = 1000, GRACE_MS = 1500;
+const patchLaunch = (token, patch) => setShared(LAUNCHES, (shared(LAUNCHES) ?? []).map(j => j.token === token ? { ...j, ...patch } : j));
+const released = token => (shared(LAUNCHES) ?? []).some(j => j.token === token && j.released);
+
+function holdLease(cx, token) {
+  let timer;
+  const beat = () => {
+    if (!(shared(LAUNCHES) ?? []).some(j => j.token === token && j.phase === 'starting')) return;
+    patchLaunch(token, { lease: Date.now() + LEASE_MS });
+    timer = cx.timer.after(BEAT_MS, beat);
+  };
+  beat();
+  return () => { timer?.cancel(); patchLaunch(token, { lease: 0 }); };
+}
+
+// End a job whose lease lapsed. Its request tag, if only the job knew it, goes to the late-tag cleanup.
+function releaseInterrupted(owner, cx) {
+  const lapsed = () => (shared(LAUNCHES) ?? []).filter(j => j.phase === 'starting' && j.lease > 0 && j.lease <= Date.now());
+  if (owner.releasingLaunches || !lapsed().length) return;
+  owner.releasingLaunches = true;
+  cx.spawn(async cx => {
+    try {
+      await cx.sleep(0);
+      const seen = lapsed();
+      // After a sleep or a stalled UI a running job's overdue timer fires before this one.
+      await cx.sleep(GRACE_MS);
+      const lost = lapsed().filter(j => seen.some(s => s.token === j.token && s.lease === j.lease));
+      if (!lost.length) return;
+      const tokens = new Set(lost.map(j => j.token));
+      setShared(LAUNCHES, (shared(LAUNCHES) ?? []).map(j => tokens.has(j.token) ? { ...j, phase: 'failed', released: true, expiresAt: Date.now() + 1000 } : j));
+      for (const j of lost) if (j.sent) rememberLateSpaceTag(j.machine, spaceTag(j.token));
+      notify({ title: 'Could not start Coordinator', body: 'Starting it was interrupted, so Coordinator was not started.', level: 'error' });
+      clearLateSpaceTags(cx);
+    } finally { owner.releasingLaunches = false; }
+  });
+}
+
 // A Coordinator request made with no open space: ask for one as New space does, then bind the
 // job to that request's own space, never to whatever else is open or selected.
 async function openJobSpace(job, cx, live) {
-  const tag = `__custom-start-${job.token}`, startPage = spacePreferences().showStartPage;
+  const tag = spaceTag(job.token), startPage = spacePreferences().showStartPage;
   if (!requestSpaceStart({ machine: job.machine ?? '' }, tag)) return null; // It reported why.
   const until = Date.now() + SPACE_CREATION_LIFETIME + 5000; // Within the job's own lifetime.
+  patchLaunch(job.token, { sent: !startPage }); // With the Start page on, its request keeps the tag.
   let id = null, finished = !startPage, away = 0;
   while (live() && Date.now() < until) {
     if (startPage) {
@@ -80,6 +122,7 @@ async function openJobSpace(job, cx, live) {
       if (opened) {
         id = opened.id;
         run('tab.rename', { id: opened.tabs.find(t => t.name === tag).id, name: '' });
+        patchLaunch(job.token, { sent: false });
       }
     }
     const space = finished && id && spaces().find(s => s.id === id && (s.machine ?? null) === job.machine);
@@ -96,9 +139,10 @@ async function openJobSpace(job, cx, live) {
 
 export function startProfileLaunches(owner, cx) {
   if (!cx?.spawn) return;
+  releaseInterrupted(owner, cx);
   clearLateSpaceTags(cx);
   owner.profileLaunches ??= new Set();
-  const key = 'custom.profile-launches';
+  const key = LAUNCHES;
   for (let job of shared(key) ?? []) {
     if (job.phase !== 'queued' || job.expiresAt <= Date.now() || owner.profileLaunches.has(job.token)) continue;
     owner.profileLaunches.add(job.token);
@@ -113,13 +157,14 @@ export function startProfileLaunches(owner, cx) {
         if (!jobs.some(j => j.token === job.token && j.phase !== phase)) return;
         setShared(key, jobs.map(j => j.token === job.token ? { ...j, phase, expiresAt: Date.now() + (phase === 'starting' ? 60000 : 1000) } : j));
       };
-      let managedDispatch = false;
+      let managedDispatch = false, endLease = null;
       try {
         if (!(shared(key) ?? []).some(j => j.token === job.token && j.phase === 'queued' && j.expiresAt>Date.now())) return;
         state('starting');
         if (!machines().some(m => m.name === job.machine && m.layout === 'ready') || job.space && !spaces().some(s => s.id === job.space && (s.machine ?? null) === job.machine))
           throw Error('The target machine or space is no longer available.');
         if (job.newSpace) {
+          endLease = holdLease(cx, job.token);
           const opened = await openJobSpace(job, cx, () => (shared(key) ?? []).some(j => j.token === job.token && j.phase === 'starting' && j.expiresAt > Date.now()));
           if (!opened) { state('failed'); return; }
           job = { ...job, ...opened, newSpace: false };
@@ -157,6 +202,8 @@ export function startProfileLaunches(owner, cx) {
         const argv=managed ?? await pluginTransform('profile.launch',job.argv,{space:job.space,machine:job.machine,profile:job.profile,role:job.role??null});
         if (managed && !current()) throw Error('The Crew launch request expired. Review the current choice.');
         if(!machines().some(m=>m.name===job.machine && m.layout==='ready') || job.space && !spaces().some(s=>s.id===job.space && (s.machine??null)===job.machine))throw Error('The target machine or space is no longer available.');
+        // From here the launch may exist, so an interruption can no longer say it did not start.
+        endLease?.(); endLease = null;
         const local = id => job.machine && id?.startsWith(`${job.machine}/`) ? id.slice(job.machine.length + 1) : id;
         managedDispatch = Boolean(managed);
         const result = await exec('node', ['--input-type=commonjs', '-e', source, '--', JSON.stringify({
@@ -181,9 +228,9 @@ export function startProfileLaunches(owner, cx) {
         state('done');
       } catch (e) {
         state('failed');
-        if(e?.obsolete)return;
+        if(e?.obsolete || released(job.token))return; // A release has reported it already.
         notify({ title: coordinator?'Could not start Coordinator':job.role ? `Could not start ${job.name || 'profile'} as crew coordinator` : `Could not open ${job.name || 'profile'}`, body: managedDispatch ? 'Crew startup could not be confirmed. Check the terminal before starting again.' : e?.message || 'Profile startup failed.', level: 'error' });
-      } finally { owner.profileLaunches.delete(job.token); }
+      } finally { endLease?.(); owner.profileLaunches.delete(job.token); }
     });
   }
 }
