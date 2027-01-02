@@ -48,6 +48,7 @@ jobs:
       base: ${{ steps.gate.outputs.base }}
       frozen: ${{ steps.gate.outputs.frozen }}
       publish: ${{ steps.gate.outputs.publish }}
+      renew: ${{ steps.gate.outputs.renew }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,10 +61,12 @@ jobs:
         id: gate
         env:
           GITHUB_READ_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ inputs.app_version }}
+          CORE_VERSION: ${{ inputs.core_version }}
         run: node tools/publish-herdr-upgrade.mjs --gate
 
   evaluate:
-    name: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'probe' && 'Hosted no-write probe' || 'Migration evaluation' }}
+    name: ${{ (github.event_name == 'workflow_dispatch' && inputs.mode == 'probe' || needs.gate.outputs.renew == 'true') && 'Hosted no-write probe' || 'Migration evaluation' }}
     needs: gate
     if: needs.gate.outputs.frozen != 'true'
     runs-on: ubuntu-24.04
@@ -91,11 +94,12 @@ jobs:
           BASE_SHA: ${{ needs.gate.outputs.base }}
           APP_VERSION: ${{ inputs.app_version }}
           CORE_VERSION: ${{ inputs.core_version }}
+          RENEW: ${{ needs.gate.outputs.renew }}
         shell: bash
         run: |
           set -euo pipefail
           args=(--root ../candidate --base-sha "$BASE_SHA")
-          if [ "$MODE" = probe ]; then args+=(--probe); fi
+          if [ "$MODE" = probe ] || [ "$RENEW" = true ]; then args+=(--probe); fi
           if [ -n "$APP_VERSION" ]; then args+=(--app-version "$APP_VERSION"); fi
           if [ -n "$CORE_VERSION" ]; then args+=(--core-version "$CORE_VERSION"); fi
           if [ -n "$REFRESH_ID" ]; then args+=(--refresh "$REFRESH_ID"); fi
@@ -109,7 +113,7 @@ jobs:
           include-hidden-files: true
           retention-days: 30
       - name: Record successful no-write probe
-        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'probe' && inputs.refresh == '' && inputs.app_version == '' && inputs.core_version == ''
+        if: needs.gate.outputs.renew == 'true' || github.event_name == 'workflow_dispatch' && inputs.mode == 'probe' && inputs.refresh == '' && inputs.app_version == '' && inputs.core_version == ''
         working-directory: trusted
         run: node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('../candidate/.artifacts/herdr-upgrade/probe.json')); if(p.mode!=='probe'||!p.ok)process.exit(1); console.log('Hosted feeds, immutable trees/blobs and Core schema reachable; no writes performed.');"
 

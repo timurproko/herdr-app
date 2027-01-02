@@ -39,15 +39,30 @@ export async function verifyActivation(api,{enabled,probeRunId,baseSha,defaultBr
   const run=await api('GET',`actions/runs/${probeRunId}`);
   if(run.repository?.full_name!==TARGET_REPOSITORY||run.event!=='workflow_dispatch'||run.status!=='completed'||run.conclusion!=='success'||run.head_branch!==defaultBranch||run.path!=='.github/workflows/herdr-upstream-sync.yml')throw Error('Activation run must be a successful manual Herdr workflow on the default branch.');
   commitSha(run.head_sha);
-  const jobs=await pages(api,`actions/runs/${probeRunId}/jobs`,'jobs');
-  if(!jobs.some(j=>j.name==='Hosted no-write probe'&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record successful no-write probe'&&s.conclusion==='success')))throw Error('Activation run is not a successful hosted no-write probe.');
-  const fingerprint=async sha=>{
-    const entries=treeInventory(await api('GET',`git/trees/${sha}?recursive=1`)).filter(e=>scope(e[0]));
-    if(!entries.some(e=>e[0]==='.github/workflows/herdr-upstream-sync.yml'))throw Error('Probe revision lacks the migration workflow.');
-    return entries;
+  const probed=jobs=>jobs.some(j=>j.name==='Hosted no-write probe'&&j.conclusion==='success'&&j.steps?.some(s=>s.name==='Record successful no-write probe'&&s.conclusion==='success'));
+  if(!probed(await pages(api,`actions/runs/${probeRunId}/jobs`,'jobs')))throw Error('Activation run is not a successful hosted no-write probe.');
+  const fingerprints=new Map(),fingerprint=async sha=>{
+    if(!fingerprints.has(sha)) {
+      const entries=treeInventory(await api('GET',`git/trees/${sha}?recursive=1`)).filter(e=>scope(e[0]));
+      if(!entries.some(e=>e[0]==='.github/workflows/herdr-upstream-sync.yml'))throw Error('Probe revision lacks the migration workflow.');
+      fingerprints.set(sha,JSON.stringify(entries));
+    }
+    return fingerprints.get(sha);
   };
-  if(JSON.stringify(await fingerprint(run.head_sha))!==JSON.stringify(await fingerprint(baseSha)))throw Error('Probe predates the current migration workflow/tool revision; run a new no-write probe.');
-  return {probeRunId:String(probeRunId),revision:baseSha};
+  const current=await fingerprint(baseSha);
+  if(await fingerprint(run.head_sha)===current)return {probeRunId:String(probeRunId),revision:baseSha};
+  // A merge that changes the migration files (every accepted Herdr migration does) leaves the
+  // named manual probe behind. A newer successful no-write probe of this workflow on the default
+  // branch, of the same files, renews it: a manual probe or a scheduled renewal run.
+  const listed=(await api('GET',`actions/workflows/herdr-upstream-sync.yml/runs?branch=${encodeURIComponent(defaultBranch)}&status=success&per_page=30`))?.workflow_runs;
+  if(!Array.isArray(listed))throw Error('Invalid workflow run list.');
+  for(const renewal of listed.filter(r=>Number(r.id)>Number(probeRunId)).sort((a,b)=>b.id-a.id)) {
+    if(renewal.repository?.full_name!==TARGET_REPOSITORY||!['workflow_dispatch','schedule'].includes(renewal.event)||renewal.status!=='completed'||renewal.conclusion!=='success'||renewal.head_branch!==defaultBranch||renewal.path!=='.github/workflows/herdr-upstream-sync.yml')continue;
+    if(await fingerprint(commitSha(renewal.head_sha))!==current)continue;
+    if(probed(await pages(api,`actions/runs/${renewal.id}/jobs`,'jobs')))return {probeRunId:String(renewal.id),activatedBy:String(probeRunId),revision:baseSha};
+  }
+  const error=Error('Probe predates the current migration workflow/tool revision; run Herdr upstream sync on the default branch without refresh or version overrides to renew it with a no-write probe.');
+  error.code='stale-probe';throw error;
 }
 export function validateBundle(bundle) {
   if(bundle?.schema!=='herdr-upgrade-bundle-v1'||!['evaluate','refresh','probe'].includes(bundle.mode))throw Error('Invalid upgrade bundle.');
@@ -214,11 +229,16 @@ export async function publicationGate({api,env=process.env}) {
   const repository=await api('GET',''),defaultBranch=repository.default_branch;
   const baseSha=commitSha((await api('GET',`git/ref/heads/${encodeURIComponent(defaultBranch)}`)).object?.sha);
   const frozen=frozenUntil(env.HERDR_UPGRADE_FREEZE_UNTIL,env.EVENT_NAME);
-  let publish=false;
+  let publish=false,renew=false;
   if(!frozen&&env.MODE!=='probe'&&env.HERDR_UPGRADE_PROPOSALS_ENABLED==='true') {
-    await verifyActivation(api,{enabled:env.HERDR_UPGRADE_PROPOSALS_ENABLED,probeRunId:env.HERDR_UPGRADE_PROBE_RUN_ID,baseSha,defaultBranch});publish=true;
+    try {await verifyActivation(api,{enabled:env.HERDR_UPGRADE_PROPOSALS_ENABLED,probeRunId:env.HERDR_UPGRADE_PROBE_RUN_ID,baseSha,defaultBranch});publish=true;}
+    catch(error) {
+      // Only a plain default-branch run renews a stale probe, and that run writes nothing.
+      if(error.code!=='stale-probe'||env.REFRESH_ID||env.APP_VERSION||env.CORE_VERSION)throw error;
+      renew=true;
+    }
   } else if(!frozen&&env.EVENT_NAME==='workflow_dispatch'&&env.MODE==='publish')throw Error('Publication is disabled; first complete and authorize a hosted no-write probe.');
-  return {baseSha,defaultBranch,frozen,publish};
+  return {baseSha,defaultBranch,frozen,publish,renew};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
@@ -226,7 +246,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
     const readApi=githubApi({token:process.env.GITHUB_READ_TOKEN});
     if(process.argv[2]==='--gate') {
       const gate=await publicationGate({api:readApi});
-      if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`base=${gate.baseSha}\nfrozen=${gate.frozen}\npublish=${gate.publish}\n`);
+      if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,`base=${gate.baseSha}\nfrozen=${gate.frozen}\npublish=${gate.publish}\nrenew=${gate.renew}\n`);
+      if(gate.renew)console.log(`::notice title=Renewing the activation probe::The activation probe predates the migration files at ${gate.baseSha}. This run renews it with a hosted no-write probe and publishes nothing; the next run publishes.`);
       console.log(JSON.stringify(gate));
     } else if(process.argv[2]==='--publish'&&process.argv.length===4) {
       const bytes=fs.readFileSync(process.argv[3]);if(bytes.length>64*1024*1024)throw Error('Bundle file exceeds limit.');
