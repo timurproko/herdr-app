@@ -5,7 +5,7 @@ import { View } from 'gpui-kit';
 import { h_flex, v_flex } from 'gpui-base';
 import { props, spaces, run, closeOverlay, theme, notify, exec, appHome } from './host.js';
 import { ensureSpaceStart } from './space-lifecycle.js';
-import { dialogSurface, dialogHeader, dialogBody, description, button } from './ui.js';
+import { dialogSurface, dialogHeader, dialogBody, description, buttonGroup } from './ui.js';
 import { confirmDialog } from './panel-kit.js';
 
 export default class Confirm extends View {
@@ -81,6 +81,10 @@ export default class Confirm extends View {
       title:p.changed ? 'Crew’s choice changed. Start this one?' : p.auto ? 'Start this Coordinator from the plan?' : 'Start Coordinator with this backup?',
       body:p.detail, confirm:'Start Coordinator', onCancel:() => this.answerStart(p,false), onConfirm:() => this.answerStart(p,true)});
     if (p.action === 'reboot') return this.renderReboot(t, p);
+    const [cancel, close] = buttonGroup(t, [
+      { id: 'confirm-cancel', label: 'Cancel', onClick: () => this.cancel() },
+      { id: 'confirm-close-space', label: 'Close', onClick: () => this.confirm(), primary: true },
+    ]);
     return dialogSurface(t, v_flex()).id('custom-confirm').overflow_hidden().track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === 'enter') this.confirm();
@@ -93,7 +97,6 @@ export default class Confirm extends View {
         .child(description(t, p.tabId ? 'This ends the terminals and agents in this tab. The space stays open.' : 'This ends all terminals and agents in this space.'))
         .when(Boolean(p.detail), el => el.child(description(t, p.detail))))
       .child(h_flex().id('confirm-actions').p(16).gap(8).justify_end().border_t(1).border_color(t.border)
-        .child(button(t, 'confirm-cancel', 'Cancel', () => this.cancel()).w(80))
-        .child(button(t, 'confirm-close-space', 'Close', () => this.confirm(), { primary: true }).w(80)));
+        .child(cancel.min_w(80)).child(close.min_w(80)));
   }
 }

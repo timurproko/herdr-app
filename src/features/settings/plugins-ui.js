@@ -4,7 +4,7 @@
 // particular plugin: wording comes from the declarations, geometry from the kit.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox, TextareaState, Textarea } from "gpui-base";
-import { U, slot, description, button, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
+import { U, slot, description, button, buttonGroup, inactiveButton, control, chevron, emptyState, dropdown, menuSurface, menuWidth, searchField, settingsRow, iconButton, chevronSlot, menuItemChrome, menuRow } from "./ui.js";
 import { KIT, descriptionHint, badge, statusText, workingStatus, requirementFeedback, statusRail, actionButton, addTrigger, checkButton, choice, pickerTabs, optionDropdown, skeleton,
   checkboxMark, disclosure, endRule, fieldRow, settingsCardInset, scopeRow, removableRow, pickerHeader, pickerListHeight, pickerFooter, countLabel, changeCount, changeLabel, actionInput } from './settings-kit.js';
 import { PLUGINS, pluginEnabled, setPluginEnabled, pluginSetting, setPluginSetting, checkPlugin, pluginOptions, orderedPlugins, setPluginOrder } from './plugins.js';
@@ -1087,10 +1087,12 @@ export function pluginConfirmation(view,t) {
     .child(div().font_semibold().text_size(U.font).child(spec.title))
     .child(description(t,spec.detail))
     .child(h_flex().justify_end().gap(8)
-      .child(button(t,`st-plugin-confirm-${plugin.id}-cancel`,'Cancel',(_e,cx)=>{view.pluginConfirm=null;cx.notify();}).h(28))
-      .child(button(t,`st-plugin-confirm-${plugin.id}-accept`,spec.label??pending.item.fix.label,(_e,cx)=>{
-        if(view.pluginConfirm!==pending||!pluginEnabled(plugin))return;view.pluginConfirm=null;runFixes(view,cx,plugin,[pending.item],true);
-      },{primary:true}).h(28)));
+      .children(buttonGroup(t,[
+        {id:`st-plugin-confirm-${plugin.id}-cancel`,label:'Cancel',onClick:(_e,cx)=>{view.pluginConfirm=null;cx.notify();}},
+        {id:`st-plugin-confirm-${plugin.id}-accept`,label:spec.label??pending.item.fix.label,primary:true,onClick:(_e,cx)=>{
+          if(view.pluginConfirm!==pending||!pluginEnabled(plugin))return;view.pluginConfirm=null;runFixes(view,cx,plugin,[pending.item],true);
+        }},
+      ]).map(control=>control.h(28))));
 }
 
 function card(view, t, plugin) {

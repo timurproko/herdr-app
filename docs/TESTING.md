@@ -1,5 +1,14 @@
 # Testing the repository split
 
+## Paired dialog buttons
+
+Buttons that sit side by side as one choice (Cancel and the action in a dialog footer) come from
+`buttonGroup` in `src/ui/ui.js`: each lays the other labels out unseen under its own, so all are
+as wide as the widest label and a longer label widens the group instead of being clipped.
+`node tests/button-group.test.mjs` checks that on the real `ui.js` (pair, long label, three
+actions, a minimum width as a floor); `tests/crew-models.test.mjs` (Edit model, Edit rule),
+`tests/close-space.test.mjs` and `tests/panel-kit.test.mjs` check it on the real dialogs.
+
 ## Update and machine row buttons
 
 `node --experimental-vm-modules tests/update-primary.test.mjs` checks that every update

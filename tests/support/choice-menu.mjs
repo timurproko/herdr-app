@@ -5,7 +5,8 @@ export const svg=asset=>element().asset(asset);
 export const Popover={new:id=>element().id(id)};
 export const nodes=n=>n&&typeof n==='object'?[n,...[...(n.kids??[]),...(n.attrs?.trigger??[]),...(n.attrs?.content??[])].flatMap(nodes)]:[];
 export const find=(n,id)=>nodes(n).find(e=>e.attrs.id?.[0]===id);
-export const words=n=>typeof n==='string'?[n]:(n?.kids??[]).flatMap(words);
+// Text a person can read: labels laid out unseen only to reserve width are not words.
+export const words=n=>typeof n==='string'?[n]:n?.attrs?.invisible?[]:(n?.kids??[]).flatMap(words);
 export const choiceModules={
   'gpui-kit':{div:element,svg},'gpui-base':{Popover,Input:{},h_flex:()=>element().flex(),v_flex:()=>element().flex().flex_col()},
   'panel-kit.js':'src/ui/panel-kit.js',

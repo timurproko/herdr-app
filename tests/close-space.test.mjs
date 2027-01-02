@@ -9,6 +9,7 @@ function element() {
     if (key in target) return target[key];
     if (key === 'when') return (yes, fn) => yes ? fn(proxy) : proxy;
     if (key === 'child') return child => { node.kids.push(child); return proxy; };
+    if (key === 'children') return list => { node.kids.push(...list); return proxy; };
     return (...args) => { node.attrs[key] = args; return proxy; };
   } });
   return proxy;
@@ -174,11 +175,18 @@ for (const action of ['click', 'enter']) {
   assert.equal(find(tree, 'dialog-header').attrs.h[0], 48);
   assert.equal(find(tree, 'confirm-close-space').attrs.bg[0], t.solid);
   for (const id of ['confirm-cancel', 'confirm-close-space']) {
-    assert.equal(find(tree, id).attrs.w[0], 80, 'Both dialog buttons have the same fixed width');
+    assert.equal(find(tree, id).attrs.min_w[0], 80, 'Both dialog buttons keep the 80px floor');
+    assert.equal(find(tree, id).attrs.w, undefined, 'No fixed width clips a longer label');
     assert.equal(find(tree, id).attrs.h[0], 32, 'Both dialog buttons retain the shared control height');
   }
   assert.equal(find(tree, 'confirm-actions').attrs.gap[0], 8, 'Button spacing is unchanged');
-  assert.deepEqual(find(tree, 'confirm-close-space').kids, ['Close']);
+  // Each button shows its own label and lays the other's out unseen: one shared width.
+  for (const [id, own, other] of [['confirm-cancel', 'Cancel', 'Close'], ['confirm-close-space', 'Close', 'Cancel']]) {
+    const [shown, unseen] = find(tree, id).kids[0].kids;
+    assert.deepEqual(shown.kids, [own]);
+    assert.ok(unseen.attrs.invisible); assert.equal(unseen.attrs.h[0], 0);
+    assert.deepEqual(unseen.kids.flatMap(line => line.kids), [other]);
+  }
   assert.equal(find(tree, 'confirm-space-name'), undefined);
   const body = find(tree, 'confirm-description');
   assert.deepEqual(body.kids.map(child => child.kids[0]), [

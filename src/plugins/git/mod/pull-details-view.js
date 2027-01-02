@@ -3,7 +3,7 @@
 // an in-dialog confirmation under freshly verified identity.
 import { div, svg } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
-import { U, dialogSurface, dialogHeader, button, iconButton, dropdown, menuSurface, menuRow } from './ui.js';
+import { U, dialogSurface, dialogHeader, button, buttonGroup, iconButton, dropdown, menuSurface, menuRow } from './ui.js';
 import { exec, closeOverlay, props, notify } from './host.js';
 import { repositoryRead, GH_REPOSITORY_ENV } from './pulls.js';
 import { pullDetailsStore, mergeFactsOf } from './pull-details-store.js';
@@ -211,9 +211,11 @@ function confirmation(self, t) {
       .children(unpassed.slice(0, 8).map((name, i) => div().id(`pr-details-confirm-check-${i}`).truncate().child(name)))
       .when(unpassed.length > 8, el => el.child(div().child(`and ${unpassed.length - 8} more`)))))
     .child(h_flex().gap(8).justify_end()
-      .child(button(t, 'pr-details-cancel', 'Cancel', (_e, cx) => { pd.confirm = null;cx.notify(); }, { enabled: !pd.merging }))
-      .child(button(t, 'pr-details-confirm-merge', pd.merging ? 'Merging…' : buttonLabel(method), (_e, cx) => confirmMerge(self, cx),
-        { enabled: !pd.merging, success: block?.button === 'primary' })));
+      .children(buttonGroup(t, [
+        { id: 'pr-details-cancel', label: 'Cancel', onClick: (_e, cx) => { pd.confirm = null;cx.notify(); }, enabled: !pd.merging },
+        { id: 'pr-details-confirm-merge', label: pd.merging ? 'Merging…' : buttonLabel(method), onClick: (_e, cx) => confirmMerge(self, cx),
+          enabled: !pd.merging, success: block?.button === 'primary' },
+      ])));
 }
 
 function stateBlock(self, t) {

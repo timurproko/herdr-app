@@ -259,6 +259,10 @@ for(const width of [900,410]){
   const styled=find(page.overlay({surface:'secondary',solid:'primary',ansi1:'red'}),'model-dialog');
   const [del,space,cancel,apply]=styled.kids.at(-1).kids;
   assert.deepEqual(words(styled.kids.at(-1)),['Delete','Cancel','Apply']);
+  // Cancel and Apply share one width: each lays the other's label out unseen. Delete stays apart.
+  const unseen=control=>nodes(control).filter(n=>n.attrs.invisible).flatMap(n=>n.kids.flatMap(line=>line.kids));
+  assert.deepEqual([del,cancel,apply].map(unseen),[[],['Apply'],['Cancel']]);
+  for(const control of [cancel,apply])assert.ok(!control.attrs.w&&!control.attrs.max_w);
   assert.equal(del.attrs.bg[0],'secondary');assert.equal(del.attrs.text_color[0],'red');
   assert.ok(space.attrs.flex_1);assert.equal(cancel.attrs.bg[0],'secondary');assert.equal(apply.attrs.bg[0],'primary');
   assert.equal(page.dialog.input.value(),'Design: visuals');
@@ -390,6 +394,11 @@ for(const [width,zoom] of [[900,1],[410,1],[660,1.3],[510,1.3]]){
   const first=dialog(), second=dialog();
   for(const tree of [first,second]){
     assert.deepEqual(words(find(tree,'dialog-title')),['Edit model']);
+    // The reported pair: Cancel and Done fit the same two labels, so they are equally wide.
+    const fits=id=>{const control=find(tree,id);assert.ok(!control.attrs.w&&!control.attrs.max_w);
+      return [...words(control),...nodes(control).filter(n=>n.attrs.invisible).flatMap(n=>n.kids.flatMap(line=>line.kids))].sort();};
+    assert.deepEqual(fits('model-cancel'),['Cancel','Done']);assert.deepEqual(fits('model-save'),['Cancel','Done']);
+    assert.deepEqual(words(find(tree,'model-cancel')),['Cancel']);assert.deepEqual(words(find(tree,'model-save')),['Done']);
     const viewport=find(tree,'model-editor-body');
     assert.ok(viewport.attrs.overflow_y_scroll);
     assert.ok(find(viewport,'model-account')&&find(viewport,'model-effort')&&find(viewport,'model-input'));
