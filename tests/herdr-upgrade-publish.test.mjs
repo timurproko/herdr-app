@@ -10,7 +10,7 @@ function bundle(versions={app:'0.1.17'}) {
 }
 function pr(number,versions,{state='open',merged=false}={}){return {number,state,merged_at:merged?'date':null,html_url:`https://github.com/${TARGET_REPOSITORY}/pull/${number}`,base:{ref:'main'},head:{ref:migrationBranch(releaseIdentity(versions)),sha:base,repo:{full_name:TARGET_REPOSITORY}},versions};}
 function server(initial=[]) {
-  const state={prs:structuredClone(initial),refs:{main:base},comments:{},calls:[],stale:false,oldProbe:false,sourceChanged:false,trees:{},commits:{},blobs:{}};
+  const state={prs:structuredClone(initial),refs:{main:base},comments:{},calls:[],stale:false,oldProbe:false,sourceChanged:false,runs:[],trees:{},commits:{},blobs:{}};
   const baseTree=[{path:'README.md',mode:'100644',type:'blob',sha:'e'.repeat(40)},{path:'.github/workflows/herdr-upstream-sync.yml',mode:'100644',type:'blob',sha:'f'.repeat(40)}];
   state.trees[base]=baseTree;state.trees[probeSha]=baseTree;state.commits[base]={sha:base,tree:{sha:treeSha},parents:[]};
   const missing=()=>{const e=Error('not found');e.status=404;throw e;};
@@ -20,6 +20,8 @@ function server(initial=[]) {
       if(url==='')return {full_name:TARGET_REPOSITORY,default_branch:'main'};
       if(url==='actions/runs/12')return {repository:{full_name:TARGET_REPOSITORY},path:'.github/workflows/herdr-upstream-sync.yml',head_branch:'main',head_sha:probeSha,event:'workflow_dispatch',status:'completed',conclusion:'success'};
       if(pathname==='actions/runs/12/jobs')return {jobs:[{name:state.oldProbe?'Migration evaluation':'Hosted no-write probe',conclusion:'success',steps:[{name:'Record successful no-write probe',conclusion:'success'}]}]};
+      if(pathname==='actions/workflows/herdr-upstream-sync.yml/runs')return {workflow_runs:state.runs.map(({jobs,...run})=>run)};
+      if(/^actions\/runs\/\d+\/jobs$/.test(pathname))return {jobs:state.runs.find(r=>pathname===`actions/runs/${r.id}/jobs`)?.jobs??[]};
       if(pathname.startsWith('git/trees/')) {const sha=pathname.split('/').at(-1),tree=state.trees[sha]??missing();return {truncated:false,tree:state.sourceChanged&&sha===probeSha?tree.map(e=>({...e,sha:'9'.repeat(40)})):tree};}
       if(pathname.startsWith('git/commits/'))return state.commits[pathname.split('/').at(-1)]??missing();
       if(pathname.startsWith('git/ref/heads/')){const name=decodeURIComponent(pathname.slice('git/ref/heads/'.length));const sha=state.stale&&name==='main'?probeSha:state.refs[name];return sha?{object:{sha}}:missing();}
@@ -49,6 +51,25 @@ assert.throws(()=>frozenUntil('2026-02-30'),/Invalid/);assert.throws(()=>frozenU
   const {api,state}=server();await verifyActivation(api,{...options(api),baseSha:base,defaultBranch:'main'});
   state.oldProbe=true;await assert.rejects(verifyActivation(api,{...options(api),baseSha:base,defaultBranch:'main'}),/no-write probe/);
   state.oldProbe=false;state.sourceChanged=true;await assert.rejects(verifyActivation(api,{...options(api),baseSha:base,defaultBranch:'main'}),/predates/);assert.equal(writes(state).length,0);
+}
+{
+  // A merge changed the migration files after the named manual probe (run 12).
+  const {api,state}=server();state.sourceChanged=true;
+  const run=(id,{sha=base,probe=true}={})=>({id,repository:{full_name:TARGET_REPOSITORY},path:'.github/workflows/herdr-upstream-sync.yml',head_branch:'main',head_sha:sha,event:'schedule',status:'completed',conclusion:'success',jobs:[{name:probe?'Hosted no-write probe':'Migration evaluation',conclusion:'success',steps:[{name:'Record successful no-write probe',conclusion:probe?'success':'skipped'}]}]});
+  const activation={...options(api),baseSha:base,defaultBranch:'main'},env={EVENT_NAME:'schedule',MODE:'publish',HERDR_UPGRADE_PROPOSALS_ENABLED:'true',HERDR_UPGRADE_PROBE_RUN_ID:'12'};
+  // Neither an evaluation without a probe, a probe of other files nor an older probe renews it.
+  state.runs=[run(14,{probe:false}),run(13,{sha:probeSha}),run(11)];
+  await assert.rejects(verifyActivation(api,activation),e=>e.code==='stale-probe'&&/without refresh or version overrides/.test(e.message));
+  assert.deepEqual(await publicationGate({api,env}),{baseSha:base,defaultBranch:'main',frozen:false,publish:false,renew:true});
+  await assert.rejects(publicationGate({api,env:{...env,EVENT_NAME:'workflow_dispatch',APP_VERSION:'0.1.22'}}),/predates/);
+  await assert.rejects(publicationGate({api,env:{...env,REFRESH_ID:'app-0.1.17'}}),/predates/);
+  // A renewal run's successful no-write probe of the current files activates publication.
+  state.runs.unshift(run(15));
+  assert.deepEqual(await verifyActivation(api,activation),{probeRunId:'15',activatedBy:'12',revision:base});
+  assert.deepEqual(await publicationGate({api,env}),{baseSha:base,defaultBranch:'main',frozen:false,publish:true,renew:false});
+  // Renewal never stands in for the manual activation itself.
+  state.oldProbe=true;await assert.rejects(publicationGate({api,env}),/not a successful hosted no-write probe/);
+  assert.equal(writes(state).length,0);
 }
 {
   const {api,state}=server();const b=bundle();b.mode='probe';assert.equal((await publishMigration(b,options(api))).status,'no-write-probe');assert.equal(state.calls.length,0);
