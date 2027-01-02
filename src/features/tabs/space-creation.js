@@ -115,7 +115,8 @@ export async function createSpaceAtStart(job,cx,live,record) {
   }
 }
 
-const awaitedByLaunch=tag=>(shared('custom.profile-launches')??[]).some(j=>j.newSpace && `__custom-start-${j.token}`===tag);
+// Only a job that still waits, or one its lapsed lease released, reports for its request.
+const awaitedByLaunch=tag=>(shared('custom.profile-launches')??[]).some(j=>j.newSpace && (j.phase==='starting' || j.released) && `__custom-start-${j.token}`===tag);
 export function startSpaceCreations(_owner,cx) {
   if(checking() || !cx?.spawn) return;
   const now=Date.now(), state=creationProgress();

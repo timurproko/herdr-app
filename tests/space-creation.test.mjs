@@ -283,6 +283,25 @@ for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const 
  assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
 }
+// A job that already reported its own failure does not silence the request it left pending.
+for(const machine of [null,'pc2']){
+ const h=await harness({machine,empty:true,eager:true,slow:100000,expire:'launch',hang:()=>h.job().phase==='failed'});h.setStart(true);
+ await h.launch();await h.abandon();
+ assert.equal(h.job().phase,'failed');assert.equal(h.notices.length,1);assert.match(h.notices[0].body,/did not open/);
+ await h.reload();h.elapse(2100);h.start();await h.drain();
+ assert.equal(h.notices.length,2,'One notice for the reload');assert.match(h.notices[1].body,/Opening a space was interrupted/);
+ h.elapse(100000);await h.drain();await h.render();await h.render();h.start();await h.drain();
+ assert.equal(h.notices.length,2);assert.equal(h.world().length,1);assert.equal(tagged(h).length,0);
+}
+// The request can end before the lapsed job is released: it stays quiet, and the job reports once.
+for(const machine of [null,'pc2']){
+ const h=await harness({machine,empty:true,eager:true,slow:100000,hang:(_world,calls)=>calls.some(([n])=>n==='space.new')});h.setStart(true);
+ await h.launch();await h.abandon();await h.reload();
+ h.elapse(5100);h.start();await h.drain();
+ assert.equal(h.job().phase,'starting');assert.equal(h.notices.length,0,'The waiting job reports it');
+ await h.render();h.start();await h.drain();
+ assert.equal(h.notices.length,1,'Reported once');assert.match(h.notices[0].body,/Coordinator was not started/);
+}
 // Other mounted tab bars leave a running job alone, however long its space takes.
 for(const machine of [null,'pc2'])for(const startPage of [true,false]){
  const h=await harness({machine,empty:true,eager:true,rerender:true,slow:startPage?5000:30000});h.setStart(startPage);
