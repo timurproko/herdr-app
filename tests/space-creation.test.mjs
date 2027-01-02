@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import {nativeSpaceLaunch} from './fixtures/space-creation/native-launch.mjs';
-async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null,disconnect=false,hang=null}={}) {
+async function harness({machine=null,platform='windows',profile='normal',empty=false,omitStart=false,closeFail=false,changeShell=false,splitShell=false,navigate=false,throwStart=false,noSpace=false,eager=false,unmounted=false,bystander=false,slow=0,answer=0,expire=null,disconnect=false,hang=null,rerender=false}={}) {
  let clock=1000,seq=0;
  const values=new Map(),sharedValues=new Map([['custom.spaces.preferences',{version:1,closeOnLastTab:false}]]),jobs=[],calls=[],notices=[],execs=[],pending=[],nativeLaunches=[];
  const origin={id:'origin',machine:null,active:true,folder:'C:/origin',tabs:[{id:'work',active:true,name:'Work'}]};
@@ -73,7 +73,8 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
   if(expire&&clock>=4000){const what=expire;expire=null;
    if(what==='launch')sharedValues.set('custom.profile-launches',sharedValues.get('custom.profile-launches').map(j=>({...j,expiresAt:clock})));
    else{const key='custom.spaces.creation-progress',state=sharedValues.get(key);sharedValues.set(key,{...state,requests:state.requests.map(j=>({...j,until:clock}))});}}
-  lifecycle.namespace.reconcileSpaceStarts();}};
+  lifecycle.namespace.reconcileSpaceStarts();
+  if(rerender)cache.get('launches').namespace.startProfileLaunches({},cx);}};
  // Accept ON intent, then switch OFF while the queued adapter is in flight.
  // This also isolates ordinary retention of unrelated fixture spaces from the
  // swap assertions: the captured request must still finish safely at Start.
@@ -81,18 +82,20 @@ async function harness({machine=null,platform='windows',profile='normal',empty=f
  const start=()=>service.namespace.startSpaceCreations({},cx);
  if(!unmounted)start();
  // Start the queued request, let it run until it hangs, then mount a fresh copy.
- const abandon=async()=>{jobs.splice(0).forEach(fn=>fn());await new Promise(setImmediate);};
- const reload=async()=>{hang=null;values.clear();cache.delete('creation');service=await load('creation');await service.evaluate();};
+ const abandon=async()=>{jobs.splice(0).forEach(fn=>fn());await new Promise(setImmediate);jobs.length=0;};
+ const reload=async()=>{hang=null;values.clear();cache.delete('creation');cache.delete('launches');service=await load('creation');await service.evaluate();};
  const drain=async()=>{while(jobs.length)await Promise.all(jobs.splice(0).map(fn=>fn()));flush();};
  // The tab bar's runner with the job the + menu queues when no space is open.
- const coordinator=async()=>{
-  const launches=await load('launches');if(launches.status!=='evaluated')await launches.evaluate();
+ const mount=async()=>{const launches=await load('launches');if(launches.status!=='evaluated')await launches.evaluate();return launches;};
+ const launch=async()=>{
+  const launches=await mount();
   sharedValues.set('custom.profile-launches',[{token:'coordinator',phase:'queued',expiresAt:clock+60000,machine,space:null,originTab:null,shell:[],kind:'coordinator',name:'Coordinator',newSpace:true}]);
-  launches.namespace.startProfileLaunches({},cx);await drain();await drain();
-  return sharedValues.get('custom.profile-launches')[0];
+  launches.namespace.startProfileLaunches({},cx);
  };
- const render=async()=>{(await load('launches')).namespace.startProfileLaunches({},cx);await drain();};
- return {request,start,abandon,reload,elapse:ms=>{clock+=ms;},drain,coordinator,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
+ const job=()=>sharedValues.get('custom.profile-launches')[0];
+ const coordinator=async()=>{await launch();await drain();await drain();return job();};
+ const render=async()=>{(await mount()).namespace.startProfileLaunches({},cx);await drain();};
+ return {request,start,abandon,reload,elapse:ms=>{clock+=ms;},drain,coordinator,launch,job,render,now:()=>clock,gates,calls,notices,execs,nativeLaunches,world:()=>world,members:()=>members,ready,action:action.namespace,values,memory,
   setStart:on=>sharedValues.set('custom.spaces.preferences',{version:1,closeOnLastTab:!on}),
   advance:async()=>{clock+=50000;start();await drain();}};
 }
@@ -249,6 +252,33 @@ for(const machine of [null,'pc2'])for(const arrived of [false,true]){
  assert.equal(h.world().length,1);assert.equal(tagged(h).length,0,'An interrupted space keeps no internal name');
  assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1,'Renamed once');
  assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
+}
+// A reload interrupts Coordinator after it sent space.new: before its space appears, or after.
+for(const machine of [null,'pc2'])for(const startPage of [true,false])for(const arrived of [false,true])for(const gone of [2100,70000]){
+ const h=await harness({machine,empty:true,eager:true,...(arrived?{omitStart:true,hang:world=>world.length>0}:{slow:100000,hang:(_world,calls)=>calls.some(([n])=>n==='space.new')})});
+ h.setStart(startPage);await h.launch();await h.abandon();
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1);
+ await h.reload();h.start();await h.render();
+ assert.equal(h.job().phase,'starting','A job that still holds its lease is left alone');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,0);assert.equal(h.notices.length,0);
+ h.elapse(gone);await h.render();
+ assert.equal(h.job().phase,'failed');assert.ok(h.job().expiresAt<=h.now()+1000,'The job is released');
+ assert.ok(h.notices.some(n=>/Coordinator was not started/.test(n.body)));
+ // With the Start page on, the creation request hands over its own tag.
+ h.start();await h.drain();
+ if(!arrived){h.elapse(100000);await h.drain();}
+ await h.render();await h.render();
+ assert.equal(h.world().length,1);assert.equal(tagged(h).length,0,'An interrupted space keeps no internal name');
+ assert.equal(h.calls.filter(([n])=>n==='tab.rename').length,1,'Renamed once');
+ assert.equal(h.notices.length,startPage?2:1,'Reported once');
+ assert.equal(h.gates.length,0);assert.equal(h.execs.filter(e=>e.command==='node').length,0);
+ assert.equal(h.calls.filter(([n])=>n==='space.new').length,1,'Nothing is replayed');
+}
+// Other mounted tab bars leave a running job alone, however long its space takes.
+for(const machine of [null,'pc2'])for(const startPage of [true,false]){
+ const h=await harness({machine,empty:true,eager:true,rerender:true,slow:startPage?5000:30000});h.setStart(startPage);
+ const job=await h.coordinator();
+ assert.equal(job.phase,'done');assert.equal(h.notices.length,0);assert.equal(h.gates.length,1);assert.equal(tagged(h).length,0);
 }
 // Selecting another space while the new one opens ends the wait at once and releases the job.
 for(const startPage of [true,false]){

@@ -62,14 +62,33 @@ function managedCommand(plan, cwd) {
   return ['crew','coordinator','launch','--home',home,'--expect',revision,'--new','--choice',choiceToken];
 }
 
+const LAUNCHES = 'custom.profile-launches';
+const spaceTag = token => `__custom-start-${token}`;
+// A job waiting for its new space renews this lease. A reload stops the renewal.
+const LEASE_MS = 2000;
+const patchLaunch = (token, patch) => setShared(LAUNCHES, (shared(LAUNCHES) ?? []).map(j => j.token === token ? { ...j, ...patch } : j));
+
+// End a job whose wait was lost. Its request tag, if only the job knew it, goes to the late-tag cleanup.
+function releaseInterrupted() {
+  const now = Date.now(), jobs = shared(LAUNCHES) ?? [];
+  const lost = jobs.filter(j => j.newSpace && j.phase === 'starting' && j.lease <= now);
+  if (!lost.length) return;
+  setShared(LAUNCHES, jobs.map(j => lost.includes(j) ? { ...j, phase: 'failed', expiresAt: now + 1000 } : j));
+  for (const j of lost) if (j.sent) rememberLateSpaceTag(j.machine, spaceTag(j.token));
+  notify({ title: 'Could not start Coordinator', body: 'Opening its space was interrupted, so Coordinator was not started.', level: 'error' });
+}
+
 // A Coordinator request made with no open space: ask for one as New space does, then bind the
 // job to that request's own space, never to whatever else is open or selected.
 async function openJobSpace(job, cx, live) {
-  const tag = `__custom-start-${job.token}`, startPage = spacePreferences().showStartPage;
+  const tag = spaceTag(job.token), startPage = spacePreferences().showStartPage;
   if (!requestSpaceStart({ machine: job.machine ?? '' }, tag)) return null; // It reported why.
   const until = Date.now() + SPACE_CREATION_LIFETIME + 5000; // Within the job's own lifetime.
+  let lease = Date.now() + LEASE_MS;
+  patchLaunch(job.token, { lease, sent: !startPage }); // With the Start page on, its request keeps the tag.
   let id = null, finished = !startPage, away = 0;
   while (live() && Date.now() < until) {
+    if (lease - Date.now() <= 750) patchLaunch(job.token, { lease: lease = Date.now() + LEASE_MS });
     if (startPage) {
       const request = creationProgress().requests.find(r => r.token === tag);
       if (request?.phase === 'failed') break; // A half-made space is never used.
@@ -80,6 +99,7 @@ async function openJobSpace(job, cx, live) {
       if (opened) {
         id = opened.id;
         run('tab.rename', { id: opened.tabs.find(t => t.name === tag).id, name: '' });
+        patchLaunch(job.token, { sent: false });
       }
     }
     const space = finished && id && spaces().find(s => s.id === id && (s.machine ?? null) === job.machine);
@@ -96,9 +116,10 @@ async function openJobSpace(job, cx, live) {
 
 export function startProfileLaunches(owner, cx) {
   if (!cx?.spawn) return;
+  releaseInterrupted();
   clearLateSpaceTags(cx);
   owner.profileLaunches ??= new Set();
-  const key = 'custom.profile-launches';
+  const key = LAUNCHES;
   for (let job of shared(key) ?? []) {
     if (job.phase !== 'queued' || job.expiresAt <= Date.now() || owner.profileLaunches.has(job.token)) continue;
     owner.profileLaunches.add(job.token);
