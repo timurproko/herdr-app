@@ -173,7 +173,9 @@ assert.deepEqual(dialogSpec.props.fileDelete, target);
 for (const method of ['cancelDelete', 'confirmDelete']) {
   properties = { ...dialogSpec.props, overlay: method };
   const dialog = new Files(); dialog.init({}, cx);
-  const texts = nodes(dialog.renderDeleteConfirmation({})).flatMap(n => n.kids).filter(n => typeof n === 'string');
+  // Text a person reads: Cancel and Delete each lay the other's label out unseen to share one width.
+  const shown = n => typeof n === 'string' ? [n] : n?.attrs?.invisible ? [] : (n?.kids ?? []).flatMap(shown);
+  const texts = shown(dialog.renderDeleteConfirmation({}));
   assert.deepEqual(texts, ['Delete file?', 'Deleting this file moves it to the recycle bin.', 'file.txt', 'Cancel', 'Delete'], 'Show one description sentence above the filename; no full path or machine label');
   const before = commands.length; dialog[method](); dialog[method]();
   assert.equal(commands.length, before + (method === 'confirmDelete' ? 1 : 0), 'Cancel never mutates; confirm is single-use');
