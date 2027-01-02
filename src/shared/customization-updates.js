@@ -7,9 +7,11 @@ import { receivesUpdate, updateReceivers, updateSettingsOpen } from './update-ow
 const BUSY_CHECK_RETRY = 30000;
 export const customizationUpdateSnapshot = () => shared(CUSTOMIZATION_UPDATE_KEY) || null;
 export const customizationUpdateAvailable = (snapshot = customizationUpdateSnapshot()) => updateAvailable(snapshot);
+// A launched or reported run only; a check is never an update in progress.
+export const customizationUpdateRunning = (snapshot = customizationUpdateSnapshot()) => customizationUpdateActivity(snapshot).running;
 export function customizationUpdateActive(snapshot) {
-  const { running, checking } = customizationUpdateActivity(snapshot);
-  return running || Boolean(checking && snapshot.checkOwner && updateSettingsOpen(snapshot.checkOwner));
+  const { checking } = customizationUpdateActivity(snapshot);
+  return customizationUpdateRunning(snapshot) || Boolean(checking && snapshot.checkOwner && updateSettingsOpen(snapshot.checkOwner));
 }
 async function request(owner, action, force = false, invalidate = false, authorization = null, acceptedLaunch = null) {
   let dispatched = false;

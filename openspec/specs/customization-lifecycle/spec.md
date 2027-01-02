@@ -1178,3 +1178,8 @@ The expanded Settings gear and collapsed More trigger SHALL show one six-pixel a
 #### Scenario: Other update indicators
 - **WHEN** a footer dot pulses solely because an explicit check is active
 - **THEN** menu entries and Updates navigation retain their existing availability-only behavior
+
+#### Scenario: Settings Updates row during an update run
+- **WHEN** Settings is open while the updater reports a Core update it manages, a launched or running Custom update, or a running plugin update batch
+- **THEN** the Updates navigation row shows its one seven-pixel accent dot pulsing with the same working-dot rhythm, even if no update was previously available
+- **AND** a check, a managed Core, a failed run or an expired run never pulses it, leaving the steady dot only while an update remains available

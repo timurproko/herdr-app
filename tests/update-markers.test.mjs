@@ -247,6 +247,21 @@ function assertFooterDots(state, context) {
   }
 }
 const redrawFooters = () => { footer.render(); compact.render(); };
+// Settings' own Updates row: the same marker, pulsing only for a reported run
+// through the shared working bulb, with no timer of its own for the animation.
+function assertNavDot(copy, state, context) {
+  const dot = marker(find(copy.tree, 'st-s-updates'), 7), message = `Updates row: ${context}`;
+  assert.equal(Boolean(dot), state !== 'hidden', message);
+  if (!dot) return;
+  assert.deepEqual(dot.attrs.bg, [theme.accent], message);
+  if (state === 'pulse') {
+    assert.deepEqual([dot.attrs.size, dot.attrs.rounded_full, dot.attrs.flex_none], [[7], [], []], message);
+    assert.deepEqual([dot.attrs.loop[0], { ...dot.attrs.loop[1] }], ['opacity', { from: 0.25, to: 1, period: 1100, easing: 'ease-in-out' }], message);
+  } else {
+    assert.deepEqual([dot.attrs.w, dot.attrs.h, dot.attrs.rounded], [[7], [7], [4]], message);
+    assert.equal(dot.attrs.loop, undefined, message);
+  }
+}
 assert.deepEqual(markers().map(Boolean), [false, false, false, false]);
 assert.equal(footer.timers.length, 0, 'Footer reader has no polling/controller');
 // Automatic checks contribute availability, never activity. Simulate the
@@ -256,19 +271,37 @@ assert.equal(footer.timers.length, 0, 'Footer reader has no polling/controller')
   nativeStatus = { checking: true };
   store.set(KEY, { checking: true });
   store.set(pluginsKey, { scan: { expires: clock + 90000 } });
-  redrawFooters(); assertFooterDots('hidden', 'scheduled checks with no pending update');
-  nativeReady = true; redrawFooters(); assertFooterDots('steady', 'scheduled checks retain availability');
-  nativeStatus = { core: { updating: true } }; redrawFooters();
+  const redraw = () => { redrawFooters(); settings.render(); };
+  redraw(); assertFooterDots('hidden', 'scheduled checks with no pending update');
+  assertNavDot(settings, 'hidden', 'scheduled checks with no pending update');
+  nativeReady = true; redraw(); assertFooterDots('steady', 'scheduled checks retain availability');
+  assertNavDot(settings, 'steady', 'available while only checks run');
+  nativeStatus = { core: { updating: true } }; redraw();
   assertFooterDots('pulse', 'installing Core replaces the pending marker');
-  nativeReady = false;
+  assertNavDot(settings, 'pulse', 'installing Core pulses the pending marker in place');
+  nativeReady = false; redraw();
+  assertNavDot(settings, 'pulse', 'installing Core pulses with nothing else pending');
+  nativeStatus = { core: { updating: true, managed: 'package manager' } }; redraw();
+  assertNavDot(settings, 'hidden', 'a managed Core is not updated by Herdr');
   store.set(KEY, { job: { state: 'running', deadline: clock + 1 } });
-  nativeStatus = { core: { error: 'failed' } }; redrawFooters();
+  nativeStatus = { core: { error: 'failed' } }; redraw();
   assertFooterDots('pulse', 'Core failure cannot end a live Custom pulse');
+  assertNavDot(settings, 'pulse', 'Core failure cannot end a live Custom pulse');
   store.set(KEY, { job: { state: 'running', deadline: clock - 1 } });
-  redrawFooters(); assertFooterDots('hidden', 'expired job and failure alone have no marker');
+  redraw(); assertFooterDots('hidden', 'expired job and failure alone have no marker');
+  assertNavDot(settings, 'hidden', 'expired job and failure alone have no marker');
+  store.set(KEY, { launch: { deadline: clock + 1 }, check: { available: true } });
+  redraw(); assertNavDot(settings, 'pulse', 'accepted launch pulses before its receipt');
   store.set(KEY, { launch: { deadline: clock - 1 }, check: { available: true } });
-  redrawFooters(); assertFooterDots('steady', 'expired launch no longer pulses');
-  nativeStatus = {}; store.set(KEY, custom); store.set(pluginsKey, plugins); redrawFooters();
+  redraw(); assertFooterDots('steady', 'expired launch no longer pulses');
+  assertNavDot(settings, 'steady', 'expired launch no longer pulses');
+  store.set(KEY, { job: { state: 'failed', error: 'fixture' }, check: { available: true } });
+  redraw(); assertNavDot(settings, 'steady', 'a failed run leaves the steady marker');
+  store.set(KEY, custom);
+  store.set(pluginsKey, { batch: { running: true, expires: clock + 90000 } });
+  redraw(); assertNavDot(settings, 'pulse', 'plugin batch in progress');
+  nativeStatus = {}; store.set(KEY, custom); store.set(pluginsKey, plugins); redraw();
+  assertNavDot(settings, 'hidden', 'all runs settled with nothing pending');
 }
 assert.ok(header.afters.some(timer => timer.at === clock+120000));
 // Capture descriptions from the real Settings renderer, retaining its native
@@ -329,6 +362,7 @@ assert.ok(find(settings.tree, 'st-check-core').kids.includes('Checking…'), 'qu
 nativeStatus = { checking: true, checked: null }; settings.render(); redrawFooters();
 assertFooterDots('pulse', 'explicit native check');
 assert.deepEqual(markers().map(Boolean), [true, true, false, false], 'no new menu or navigation marker');
+assertNavDot(settings, 'hidden', 'an explicit check is not an update in progress');
 assert.deepEqual(captureUpdateRows().slice(0, 2).map(row => row.description), beforeNative);
 clock += 6000; nativeStatus = { checking: false, checked: 1700000010 }; settings.render(); redrawFooters();
 assertFooterDots('hidden', 'recent success is not checking');
@@ -389,6 +423,7 @@ assert.equal(calls.at(-1).force, true);
 assert.deepEqual(markers().map(Boolean), [true, true, true, true], 'manual publication refreshes all already-mounted marker roots');
 assert.ok(copies.every((copy, i) => copy.renders > before[i]));
 assertFooterDots('steady', 'available but not running');
+assertNavDot(settings, 'steady', 'available but not running');
 const customSignatures = markers().map(signature);
 assert.deepEqual(find(footer.tree, 'settings').attrs.relative, []);
 assert.deepEqual(markers()[0].attrs.top, [2]); assert.deepEqual(markers()[0].attrs.right, [2]);
@@ -545,6 +580,7 @@ const text = copy => nodes(copy.tree).flatMap(node => node.kids).filter(value =>
 assert.equal(replacing.view.section, 'updates');
 assert.ok(rowButton(replacing).kids.includes('Updating…'));
 assert.equal(rowButton(replacing).attrs.disabled[0], true);
+assertNavDot(replacing, 'pulse', 'a reopened Settings shows the accepted launch');
 const launchCount = calls.filter(call => call.action === 'launch').length;
 rowButton(replacing).attrs.on_click[0](null, replacing.cx); await settle();
 assert.equal(calls.filter(call => call.action === 'launch').length, launchCount);
@@ -556,6 +592,7 @@ assert.ok(rowButton(replacing).kids.includes('Updating…'));
 retire(replacing);
 const during = await mount('settings', settings.props); await settle();
 assert.equal(during.view.section, 'updates'); assert.ok(rowButton(during).kids.includes('Updating…'));
+assertNavDot(during, 'pulse', 'reported running job');
 const resume = store.get(KEY).resume;
 assert.equal(resume.opening, openingA);
 retire(during); // host/native dismissal leaves the durable hint, not a live view
@@ -576,6 +613,7 @@ assertFooterDots('hidden', 'chrome observed completion without reopening Setting
 const completing = await mount('settings', settings.props); await settle();
 assert.equal(completing.view.section, 'updates');
 assert.match(text(completing), /herdr-custom bbbbbbb/); assert.match(text(completing), /Up to date\. Checked at/);
+assertNavDot(completing, 'hidden', 'completed run with nothing pending');
 retire(completing);
 const justFinished = await mount('settings', settings.props); await settle();
 assert.equal(justFinished.view.section, 'updates'); assert.match(text(justFinished), /herdr-custom bbbbbbb/);
@@ -667,6 +705,7 @@ async function batchOffer() {
   const duringInventory = await openUpdates();
   assert.equal(batch().token, token);
   assert.equal(updateButton(duringInventory).attrs.disabled[0], true);
+  assertNavDot(duringInventory, 'pulse', 'plugin batch continues in a reopened Settings');
   inventory.open();
   await until(() => fixture.writes.length === 1, 'inventory survives closing both initiating windows');
   assert.deepEqual(fixture.writes, [null]);
@@ -685,6 +724,7 @@ async function batchOffer() {
   peerCheck.open(); await settle();
   assert.equal(inventories, 1);
   assertFooterDots('hidden', 'all plugin updates complete');
+  assertNavDot(reopened, 'hidden', 'all plugin updates complete');
   assert.deepEqual(fixture.writes, [null, ...peers], 'no replay and later targets finish');
   assert.equal(batch().token, token);
   assert.match(pluginRowText(reopened), /^Up to date\. Checked at/);

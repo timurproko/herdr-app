@@ -2006,6 +2006,10 @@ The Settings gear’s dot (on **More** when the sidebar is collapsed) pulses dur
 quiet. The same dot stays steady when an update is available and disappears once
 up to date. A failure stops the pulse without changing the dot’s color.
 
+In Settings, the **Updates** row’s dot pulses the same way while an update is
+downloading or installing. It stays steady while an update only waits, including
+during a check, and stops pulsing when the update finishes or fails.
+
 **Settings → Updates → herdr-custom** is one row beside Herdr and herdr-core,
 showing a short installed revision when known and **Check now** or **Update**.
 Without trustworthy revision evidence, the title is just **herdr-custom**;

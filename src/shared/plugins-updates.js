@@ -29,7 +29,8 @@ const providers = () => PLUGINS.flatMap(plugin => (plugin.prerequisites ?? [])
 const id = pluginOperationId;
 const connected = machine => machine === null || machines().some(m => m.name === machine && m.layout === 'ready');
 export const pluginUpdateAvailable = (snapshot = pluginUpdateSnapshot()) => (snapshot.rows ?? []).some(row => row.pending && connected(row.machine));
-export const pluginUpdateActive = snapshot => Boolean(snapshot.batch?.running ||
+export const pluginUpdateRunning = (snapshot = pluginUpdateSnapshot()) => Boolean(snapshot.batch?.running);
+export const pluginUpdateActive = snapshot => Boolean(pluginUpdateRunning(snapshot) ||
   (snapshot.scan?.checkOwner && updateSettingsOpen(snapshot.scan.checkOwner)));
 const problem = result => result.problem === 'RUNTIME_MISSING' ? 'RUNTIME_MISSING' : null;
 const publish = value => setShared(PLUGIN_UPDATES_KEY, value);

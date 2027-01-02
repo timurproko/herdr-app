@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
-import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
+import { U, switchControl, DIALOG_SCROLL, control, slot, itemHover, spinner, activity, dialogHeader, dialogSurface, button as uiButton, sectionHeading, description, dropdown, menuSurface, dropdownPlacement, searchHeader, dialogScrollFrame, dialogScrollbar, dialogScrollBody, refreshButton, emptyState, menuItemChrome } from "./ui.js";
 import { initDesign, accentControl } from "./design.js";
 import { isCustom, refreshLook, watchSettingsLayout, liveTheme as theme } from "./look.js";
 import { hc, run, themes, fonts, updates, telemetry, settings, layouts, shared, setShared, appHome, readTextFile, writeTextFile, playSound, props, closeOverlay, window, spaces, machines } from "./host.js";
@@ -27,8 +27,8 @@ import { initPermissions, reloadPermissions, corePage, coreEditorActions } from 
 
 import { M, sectionAction, modalFooter } from './modal-layout.js';
 import { settingsSectionRow as sectionRow } from './settings-kit.js';
-import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpdateAvailable, customizationUpdateSnapshot } from './customization-updates.js';
-import { pluginUpdateAvailable, pluginUpdateSnapshot } from './plugins-updates.js';
+import { initCustomizationUpdates, refreshCustomizationUpdates, customizationUpdateAvailable, customizationUpdateRunning, customizationUpdateSnapshot } from './customization-updates.js';
+import { pluginUpdateAvailable, pluginUpdateRunning, pluginUpdateSnapshot } from './plugins-updates.js';
 import { witnessUpdateSettings, closeUpdateSettings } from './update-owner.js';
 import { pluginUpdateRow } from './plugins-update-row.js';
 import { customizationUpdateRow } from './customization-update-row.js';
@@ -1008,6 +1008,9 @@ export default class Settings extends View {
     const bodyId = this.section === 'look' && this.lookPage ? `st-body-${this.lookPage}` : 'st-body';
     const u = updates();
     const waiting = Boolean(u.app.ready || (u.core.ready && !u.core.managed) || customizationUpdateAvailable() || pluginUpdateAvailable());
+    // A reported run pulses the same dot with the shared working bulb; a check,
+    // a failure or an expired run leaves only the steady availability marker.
+    const updating = Boolean((u.core?.updating && !u.core.managed) || customizationUpdateRunning() || pluginUpdateRunning());
     const nav = v_flex()
       .flex_none()
       .w(SETTINGS_NAV_WIDTH)
@@ -1032,7 +1035,7 @@ export default class Settings extends View {
             .on_click((_e,cx)=>this.navigateSection(s.id,cx))
             .child(slot(svg(I(s.icon)).size(U.icon).text_color(on ? t.foreground : t.muted)))
             .child(div().flex_1().text_size(U.font).text_color(on ? t.foreground : t.muted).child(s.title))
-            .when(s.id === "updates" && waiting, (el) => el.child(div().w(7).h(7).rounded(4).bg(t.accent)));
+            .when(s.id === "updates" && (waiting || updating), (el) => el.child(updating ? activity(t.accent, 7) : div().w(7).h(7).rounded(4).bg(t.accent)));
         }),
       );
     return dialogSurface(t, v_flex())
